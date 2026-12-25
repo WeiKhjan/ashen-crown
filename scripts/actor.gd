@@ -46,7 +46,7 @@ func setup(u: Unit, at: Vector3, fast := false) -> void:
 	add_child(_ring)
 	_bar = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(1.15, 0.14)
+	q.size = Vector2(1.0, 0.12)
 	_bar.mesh = q
 	var bm := ShaderMaterial.new()
 	bm.shader = preload("res://shaders/bar.gdshader")

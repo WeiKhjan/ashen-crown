@@ -12,10 +12,16 @@ European medieval world, and every fight played out right on the map — no sepa
 - **Characters built in code**: one rigged body dressed in layered cloth, mail, plate and fur
   per class, rank and side, so a promotion changes how a hero looks.
 
+## Screens
+
+| | |
+|---|---|
+| ![Title](docs/ui_title.jpg) | ![Field](docs/s3_idle.jpg) |
+| ![Combat on the map](docs/s1_attack_2.jpg) | ![Throne hall](docs/s8_idle.jpg) |
+
 ## Play
 
-Open the folder in **Godot 4.6** and press Play, or export it (desktop, mobile and web presets work
-from the standard templates).
+Open the folder in **Godot 4.6** and press Play, or export it with Godot's standard export templates.
 
 | | |
 |---|---|
@@ -46,7 +52,9 @@ from the standard templates).
 ```sh
 python3 tools/validate.py
 godot --headless --path . --import
-godot --headless --path . res://tests/autoplay.tscn
+godot --headless --path . res://tests/orders.tscn     # drives a battle through the player's controls
+godot --headless --path . res://tests/autoplay.tscn   # every stage, AI against AI
+godot --headless --path . -- --auto                    # the whole game from new game to ending
 ```
 
 ## Making your own campaign

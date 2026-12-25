@@ -37,6 +37,19 @@ func _ready() -> void:
 				add_child(n)
 				(n as Camp)._tab = "shop"
 				(n as Camp)._refresh()
+			"icon":
+				# The lord's face on a dark ground, saved as the project icon.
+				var hud := Hud.new()
+				add_child(hud)
+				hud.bare()
+				n = hud
+				var tex := hud.face("rayne")
+				await get_tree().create_timer(1.5).timeout
+				var img := tex.get_image()
+				var out := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+				out.fill(Color("241d18"))
+				out.blend_rect(img, Rect2i(0, 0, 256, 256), Vector2i.ZERO)
+				out.save_png("%s/icon.png" % args["out"])
 			"story":
 				n = Story.new()
 				add_child(n)

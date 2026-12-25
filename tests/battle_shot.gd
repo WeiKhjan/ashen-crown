@@ -15,7 +15,11 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() == 2:
 			args[kv[0]] = kv[1]
-	var n := int(args["stage"]) - 1
+	for st in str(args["stage"]).split(","):
+		await _one(int(st) - 1)
+	get_tree().quit()
+
+func _one(n: int) -> void:
 	Save.new_game()
 	Sfx.mute = true
 	for i in n:
@@ -33,11 +37,11 @@ func _ready() -> void:
 	b.no_story = args["do"] != "dialog"
 	add_child(b)
 	b.start(DB.stages[n])
-	var tag := "s%s_%s" % [args["stage"], args["do"]]
+	var tag := "s%d_%s" % [n + 1, args["do"]]
 	if args["do"] == "dialog":
 		await get_tree().create_timer(2.5).timeout
 		await _snap(tag)
-		get_tree().quit()
+		b.queue_free()
 		return
 	while b.state != "idle":
 		await get_tree().process_frame
@@ -77,4 +81,5 @@ func _ready() -> void:
 			for i in 6:
 				await get_tree().create_timer(0.22).timeout
 				await _snap("%s_%d" % [tag, i])
-	get_tree().quit()
+	b.queue_free()
+	await get_tree().process_frame

@@ -41,6 +41,7 @@ var _duel_text: RichTextLabel
 var _end: Button
 var _tip: Label
 var _head: Control
+var _fast: Button
 var _faces := {}
 var _duel_pair: Array = []
 
@@ -131,6 +132,14 @@ func _ready() -> void:
 	_end.pressed.connect(func() -> void: end_turn.emit())
 	_end.visible = false
 	root.add_child(_end)
+	_fast = button("", 130)
+	pin(_fast, Control.PRESET_TOP_RIGHT, -16, 68)
+	_fast.pressed.connect(func() -> void:
+		Save.opts["speed"] = 1.0 if float(Save.opts.get("speed", 1.0)) > 1.5 else 2.0
+		_set_speed())
+	_fast.visible = false
+	root.add_child(_fast)
+	_set_speed()
 	# Unit card.
 	_card = PanelContainer.new()
 	_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -227,6 +236,11 @@ func _ready() -> void:
 	root.add_child(_tip)
 	_build_dialog()
 
+func _input(e: InputEvent) -> void:
+	if _dlg and _dlg.visible and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		_next.emit()
+		get_viewport().set_input_as_handled()
+
 # ---------------------------------------------------------------- simple pieces
 ## For screens that are not a battle: no stage panel.
 func bare() -> void:
@@ -239,8 +253,15 @@ func set_stage(title: String, goal: String) -> void:
 func set_turn(n: int, extra := "") -> void:
 	_turn.text = "第 %d 回合%s" % [n, ("　" + extra) if extra != "" else ""]
 
+func _set_speed() -> void:
+	var v := float(Save.opts.get("speed", 1.0))
+	if not quiet:
+		Engine.time_scale = v
+	_fast.text = "速度 ×%d" % int(v)
+
 func show_end(on: bool) -> void:
 	_end.visible = on
+	_fast.visible = on or _fast.visible
 
 func tip(s: String) -> void:
 	_tip.text = s

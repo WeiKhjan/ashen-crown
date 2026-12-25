@@ -15,10 +15,10 @@ const GROUND := {
 const MOODS := {
 	"day": {"sun": Vector3(-52, -32, 0), "light": "fff1d6", "energy": 1.6, "top": "4f86c6", "horizon": "b9d3e8", "ambient": 0.75, "fog": "c5d6e4", "fog_d": 0.004},
 	"dusk": {"sun": Vector3(-30, -58, 0), "light": "ffbe86", "energy": 1.7, "top": "3d4f86", "horizon": "f0a070", "ambient": 0.85, "fog": "d8a888", "fog_d": 0.006},
-	"night": {"sun": Vector3(-48, 30, 0), "light": "8ea6e0", "energy": 0.55, "top": "060a1c", "horizon": "1c2a4a", "ambient": 0.55, "fog": "141c30", "fog_d": 0.008, "lamps": true},
-	"fog": {"sun": Vector3(-60, -20, 0), "light": "e0e6ea", "energy": 0.8, "top": "8a979f", "horizon": "b8c2c6", "ambient": 0.9, "fog": "b4bec2", "fog_d": 0.028},
-	"snow": {"sun": Vector3(-40, -25, 0), "light": "eef4ff", "energy": 1.05, "top": "8fa6c0", "horizon": "dfe8f0", "ambient": 0.95, "fog": "dde6ee", "fog_d": 0.012, "snow": true},
-	"hall": {"sun": Vector3(-70, 20, 0), "light": "c8b8a0", "energy": 0.35, "top": "050506", "horizon": "0c0a0a", "ambient": 0.5, "fog": "0a0808", "fog_d": 0.01, "lamps": true, "indoor": true},
+	"night": {"sun": Vector3(-48, 30, 0), "light": "9db4ee", "energy": 0.85, "top": "0a1028", "horizon": "25355c", "ambient": 0.9, "fog": "141c30", "fog_d": 0.008, "lamps": true},
+	"fog": {"sun": Vector3(-60, -20, 0), "light": "e0e6ea", "energy": 0.8, "top": "8a979f", "horizon": "b8c2c6", "ambient": 0.9, "fog": "b4bec2", "fog_d": 0.011},
+	"snow": {"sun": Vector3(-40, -25, 0), "light": "fff4e6", "energy": 1.45, "top": "6f8cb0", "horizon": "c9d6e2", "ambient": 0.6, "fog": "cfdbe6", "fog_d": 0.004, "snow": true},
+	"hall": {"sun": Vector3(-62, 25, 0), "light": "d8c8b0", "energy": 0.6, "top": "050506", "horizon": "0c0a0a", "ambient": 0.5, "fog": "0a0808", "fog_d": 0.01, "lamps": true, "indoor": true},
 }
 
 var f: Field
@@ -89,8 +89,8 @@ func cell_pos(c: Vector2i) -> Vector3:
 func stand_pos(c: Vector2i) -> Vector3:
 	var p := cell_pos(c)
 	if f.in_map(c) and f.tile(c) == "V":
-		p.x += 0.3
-		p.z += 0.42
+		p.x += 0.42
+		p.z -= 0.4
 		p.y = height(p.x, p.z)
 	return p
 
@@ -146,7 +146,7 @@ func _sky() -> void:
 	env.fog_sky_affect = 0.25
 	if m.get("indoor", false):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color("6a5f58")
+		env.ambient_light_color = Color("8a7c72")
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -174,6 +174,8 @@ func _noise_tex(freq: float, normal: bool) -> NoiseTexture2D:
 	return t
 
 func _ground_color(c: Vector2i) -> Color:
+	if mood == "hall" and not f.in_map(c):
+		return Color(0.03, 0.028, 0.03)   # darkness beyond the hall's walls
 	var col := Color(GROUND[tile_at(c)])
 	if mood == "snow" and tile_at(c) in ["G", "F", "H", "V", "M", "R"]:
 		col = col.lerp(Color("e3e9ee"), 0.55 if tile_at(c) != "R" else 0.25)
@@ -340,26 +342,31 @@ func _structures() -> void:
 	var wall := SurfaceTool.new()
 	wall.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var indoor: bool = MOODS[mood].get("indoor", false)
-	var tall := 3.4 if indoor else 2.5
 	var nwall := _each("X", func(c: Vector2i) -> void:
 		var p := cell_pos(c)
+		# Seen from the south, a wall hides the tile behind it: keep it low when someone can stand there.
+		var behind := c + Vector2i(0, -1)
+		var tall := 1.75 if indoor else 1.5
+		if f.in_map(behind) and int(f.terr(behind)["cost"]["foot"]) < 99:
+			tall = 0.8
 		_box(wall, Vector3(p.x, tall * 0.5, p.z), Vector3(TILE, tall, TILE))
-		if not indoor:
+		var rim := c.x == 0 or c.y == 0 or c.x == f.w - 1 or c.y == f.h - 1
+		if not indoor and tall > 1.0 and rim:
 			for k in 4:
 				var o := Vector3((k % 2) * 2 - 1, 0, (k / 2) * 2 - 1) * 0.66
-				_box(wall, Vector3(p.x + o.x, tall + 0.22, p.z + o.z), Vector3(0.62, 0.44, 0.62)))
+				_box(wall, Vector3(p.x + o.x, tall + 0.16, p.z + o.z), Vector3(0.62, 0.32, 0.62)))
 	if nwall > 0:
-		_commit(wall, _tex_mat("medieval_blocks_02", 0.35), "Walls")
+		_commit(wall, _tex_mat("medieval_blocks_02", 0.6), "Walls")
 	var lamps: bool = MOODS[mood].get("lamps", false)
 	var pillar := SurfaceTool.new()
 	pillar.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if _each("Y", func(c: Vector2i) -> void:
 		var p := cell_pos(c)
 		_box(pillar, Vector3(p.x, 0.25, p.z), Vector3(1.25, 0.5, 1.25))
-		_box(pillar, Vector3(p.x, 1.9, p.z), Vector3(0.85, 2.9, 0.85), PI * 0.25)
-		_box(pillar, Vector3(p.x, 3.5, p.z), Vector3(1.25, 0.4, 1.25))
+		_box(pillar, Vector3(p.x, 1.25, p.z), Vector3(0.8, 1.6, 0.8), PI * 0.25)
+		_box(pillar, Vector3(p.x, 2.2, p.z), Vector3(1.15, 0.3, 1.15))
 		if lamps:
-			_lamp(Vector3(p.x, 2.3, p.z + 0.75), Color("ffb060"), 5.5, 2.2)) > 0:
+			_lamp(Vector3(p.x, 1.55, p.z + 0.72), Color("ffb060"), 6.0, 2.4)) > 0:
 		_commit(pillar, _tex_mat("stone_wall", 0.5, Color(0.9, 0.88, 0.85)), "Pillars")
 	# Bridges: a deck of planks, railed on the sides that face water.
 	var deck := SurfaceTool.new()
@@ -414,11 +421,11 @@ func _houses(lamps: bool) -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := _each("V", func(c: Vector2i) -> void:
 		var p := cell_pos(c)
-		# A cottage in the tile's far left corner, low enough not to hide whoever stands behind it.
+		# A cottage in the tile's near left corner, where it hides nobody standing on the tiles around.
 		var wd := rng.randf_range(1.15, 1.3)
 		var dp := rng.randf_range(0.85, 0.95)
 		var ht := rng.randf_range(0.7, 0.82)
-		var o := Vector3(p.x - TILE * 0.5 + wd * 0.5 + 0.1, p.y, p.z - TILE * 0.5 + dp * 0.5 + 0.08)
+		var o := Vector3(p.x - TILE * 0.5 + wd * 0.5 + 0.08, p.y, p.z + TILE * 0.5 - dp * 0.5 - 0.1)
 		_box(stone, o + Vector3(0, 0.08, 0), Vector3(wd + 0.06, 0.2, dp + 0.06))
 		_box(walls, o + Vector3(0, 0.18 + ht * 0.5, 0), Vector3(wd, ht, dp))
 		for sx in [-1.0, 1.0]:
@@ -567,9 +574,9 @@ func _plants() -> void:
 			if t == "V" and inside:
 				# Village clutter in the near left corner, clear of the cottage and of whoever stands here.
 				var pr: String = ["Barrel", "Crate_Wooden", "Bucket_Wooden_1"][rng.randi() % 3]
-				add.call(pr, _place(pr, ox - 0.68, oz + 0.62, {"Barrel": 0.62, "Crate_Wooden": 0.5, "Bucket_Wooden_1": 0.34}[pr]))
+				add.call(pr, _place(pr, ox + 0.7, oz + 0.68, {"Barrel": 0.62, "Crate_Wooden": 0.5, "Bucket_Wooden_1": 0.34}[pr]))
 				if rng.randf() < 0.5:
-					add.call("Crate_Wooden", _place("Crate_Wooden", ox - 0.2, oz + 0.78, 0.4))
+					add.call("Crate_Wooden", _place("Crate_Wooden", ox - 0.62, oz - 0.7, 0.4))
 			if t == "M":
 				for sp in [Vector2(-0.6, -0.55), Vector2(0.62, -0.6), Vector2(0.7, 0.6), Vector2(-0.68, 0.62)]:
 					var nm: String = ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"][rng.randi() % 3]
