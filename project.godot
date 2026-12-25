@@ -1,0 +1,46 @@
+; Godot 4 project: 灰冠纪 (Ashen Crown), an original chibi medieval tactics RPG
+config_version=5
+
+[application]
+config/name="灰冠纪"
+config/description="原创 Q 版中世纪战棋角色扮演游戏"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.6", "Forward Plus")
+config/icon="res://icon.png"
+config/quit_on_go_back=false
+
+[autoload]
+Save="*res://scripts/save.gd"
+Sfx="*res://scripts/sfx.gd"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[gui]
+theme/custom_font="res://assets/fonts/ui.otf"
+
+[input_devices]
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.web="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0.55, 0.66, 0.78, 1)
+rendering_device/fallback_to_opengl3=true
+
+[importer_defaults]
+texture={
+"compress/mode": 2,
+"mipmaps/generate": true,
+"detect_3d/compress_to": 0
+}

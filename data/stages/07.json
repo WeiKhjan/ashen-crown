@@ -1,0 +1,66 @@
+{
+  "id": "s07", "no": 7, "chapter": "第七章　骨与星铁", "title": "灰石堡外城",
+  "mood": "night", "music": "dark",
+  "map": [
+    "XXXXXXXXXXXXXXXXXXXX",
+    "XCCCCCCCCCCCCCCCCCCX",
+    "XCCXXCCCCCCCCCCXXCCX",
+    "XCCXXCCCXCCXCCCXXCCX",
+    "XCCCCCCCCCCCCCCCCCCX",
+    "XXXCXXXXXCCXXXXXCXXX",
+    "XCCCCCCXCCCCXCCCCCCX",
+    "XCVCCCCCCRRCCCCCCVCX",
+    "XCCCXXCCCRRCCCXXCCCX",
+    "XCCCXXCCCRRCCCXXCCCX",
+    "XXXXXXXXCRRCXXXXXXXX",
+    "GGGGFGGGGRRGGGGFGGGG",
+    "GGFFGGGGGRRGGGGGGFFG"
+  ],
+  "deploy": [[9, 11], [10, 11], [9, 12], [10, 12], [8, 11], [11, 11], [8, 12], [11, 12]],
+  "max": 8,
+  "enemies": [
+    {"cls": "ashen", "lv": 11, "x": 6, "y": 7, "ai": "charge"},
+    {"cls": "ashen", "lv": 11, "x": 13, "y": 7, "ai": "charge"},
+    {"cls": "ashen", "lv": 11, "x": 3, "y": 8, "ai": "charge", "drop": "potion"},
+    {"cls": "warlock", "lv": 11, "x": 16, "y": 8, "ai": "hold", "drop": "ether"},
+    {"cls": "ashen", "lv": 12, "x": 9, "y": 5, "ai": "hold"},
+    {"cls": "ashen", "lv": 12, "x": 10, "y": 5, "ai": "hold"},
+    {"cls": "warlock", "lv": 12, "x": 3, "y": 4, "ai": "hold", "drop": "ether"},
+    {"cls": "warlock", "lv": 12, "x": 16, "y": 4, "ai": "hold"},
+    {"cls": "ashen", "lv": 13, "x": 6, "y": 2, "ai": "hold"},
+    {"cls": "ashen", "lv": 13, "x": 13, "y": 2, "ai": "hold"},
+    {"cls": "ashen", "lv": 13, "x": 9, "y": 3, "ai": "hold", "drop": "elixir"},
+    {"cls": "warlock", "lv": 16, "x": 10, "y": 1, "ai": "hold", "boss": true, "npc": "cyrus", "id": "cyrus", "weapon": "crystalStaff", "drop": "sageStaff"}
+  ],
+  "win": {"type": "boss"},
+  "objective": "击败灰袍赛勒斯",
+  "intro": [
+    ["旁白", "王都灰石堡。外城的王家墓地被掘开了，灰从地底升上来，遮住了月亮。"],
+    ["薇拉", "城头没有哨兵。要么是陷阱，要么是活人都跑光了。", "vera"],
+    ["菲恩", "是后一种。你们看墓道——历代先王的石棺，全是空的。", "finn"],
+    ["灰袍赛勒斯", "不是空的，小抄写员。他们只是换了个站法，如今替王国守门。", "cyrus"],
+    ["艾莉诺", "赛勒斯。父王待你不薄，你就这样回报他的先祖？", "elinor"],
+    ["灰袍赛勒斯", "回报？殿下，我给了这王国一顶永不腐朽的冠，一支永不索饷的军队。", "cyrus"],
+    ["布鲁诺", "永不索饷……这老头说得我都有点心动。", "bruno"],
+    ["雷恩", "布鲁诺。", "rayne"],
+    ["布鲁诺", "说笑的。死人不喝酒，这种军队待着没意思。", "bruno"],
+    ["灰袍赛勒斯", "只差一点王血，它就圆满了。起来吧，诸位陛下——去迎接你们的后人。", "cyrus"],
+    ["加雷斯", "结阵！别让那些东西碰到殿下！", "gareth"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["菲恩", "内墙有三道门，中间那道守得最严。两侧门后各藏着一个术士！", "finn"]]},
+    {"hp": "cyrus", "below": 0.5, "say": [["灰袍赛勒斯", "有意思……王血就在眼前，冠在催我了。", "cyrus"]]}
+  ],
+  "outro": [
+    ["灰袍赛勒斯", "呵……你们以为杀了我，公爵就会把冠摘下来？", "cyrus"],
+    ["雷恩", "他不摘，我们替他摘。", "rayne"],
+    ["灰袍赛勒斯", "摘不下来了。星铁已经长进了他的头骨。如今是冠戴着他。", "cyrus"],
+    ["艾莉诺", "你从一开始就知道。", "elinor"],
+    ["灰袍赛勒斯", "我说过要付代价。他没问是什么代价。想当王的人，从来不问。", "cyrus"],
+    ["旁白", "赛勒斯化成了一堆灰。灰里只剩一柄剑——先王下葬时陪葬的破晓之剑。"],
+    ["加雷斯", "拿着，小子。王座厅里那个，也许已经不是殿下的叔父了。", "gareth"],
+    ["艾莉诺", "我知道。正因为如此，得由我去见他。", "elinor"]
+  ],
+  "reward": {"gold": 1500, "items": ["dawnBlade", "elixir"]},
+  "shop": ["potion", "elixir", "ether", "antidote", "knightSword", "silverLance", "greatAxe", "yewBow", "sageStaff", "mace", "shadowFang", "chainMail", "plateArmor", "blessedRobe", "furCloak", "powerBand", "swiftRing", "wardCharm"]
+}

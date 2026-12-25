@@ -1,0 +1,70 @@
+{
+  "id": "s06", "no": 6, "chapter": "第六章　不肯下跪的人", "title": "鹰喙隘口",
+  "mood": "snow", "music": "boss",
+  "map": [
+    "MMMMMNNNNNNNMMMMMM",
+    "MMMMNNNHNNNNNMMMMM",
+    "MMMNNNNNNNHNNNMMMM",
+    "MMMFNNMMNNNNNFMMMM",
+    "MMNNNNMMNNNMNNNMMM",
+    "MNNNHNNNNNNMMNNNMM",
+    "MNNFFNNNHNNNNNNNMM",
+    "NNNNNNMNNNNNFFNNNM",
+    "NNHNNMMMNNNHNNNNNN",
+    "NFFNNNMNNNNNNNHNNN",
+    "NNNNNNNNNFNNNNNNFN",
+    "FNNNHNNNNNNNNHNNFF",
+    "FFNNNNNNRRNNNNNFFF"
+  ],
+  "deploy": [[8, 1], [9, 1], [8, 0], [9, 0], [7, 0], [10, 0], [10, 1], [6, 0]],
+  "max": 8,
+  "join": ["isolde"],
+  "enemies": [
+    {"cls": "soldier", "lv": 9, "x": 8, "y": 7, "ai": "charge"},
+    {"cls": "soldier", "lv": 9, "x": 10, "y": 7, "ai": "charge", "drop": "potion"},
+    {"cls": "pikeman", "lv": 10, "x": 4, "y": 7, "ai": "charge"},
+    {"cls": "pikeman", "lv": 10, "x": 13, "y": 8, "ai": "charge"},
+    {"cls": "bandit", "lv": 10, "x": 15, "y": 7, "ai": "charge", "drop": "potion"},
+    {"cls": "bowman", "lv": 10, "x": 11, "y": 8, "ai": "hold"},
+    {"cls": "bowman", "lv": 10, "x": 9, "y": 9, "ai": "hold"},
+    {"cls": "ironclad", "lv": 10, "x": 8, "y": 10, "ai": "hold"},
+    {"cls": "ironclad", "lv": 11, "x": 10, "y": 10, "ai": "hold"},
+    {"cls": "warlock", "lv": 10, "x": 12, "y": 10, "ai": "hold", "drop": "ether"},
+    {"cls": "warlord", "lv": 14, "x": 9, "y": 11, "ai": "hold", "boss": true, "npc": "roderick", "id": "roderick", "weapon": "steelSword", "drop": "plateArmor"}
+  ],
+  "allies": [
+    {"cls": "lancer", "lv": 9, "x": 5, "y": 1, "ai": "hold", "name": "隘口守军", "weapon": "steelLance"},
+    {"cls": "lancer", "lv": 9, "x": 12, "y": 1, "ai": "hold", "name": "隘口守军", "weapon": "steelLance"}
+  ],
+  "win": {"type": "boss"},
+  "objective": "击败铁面将军罗德里克",
+  "intro": [
+    ["旁白", "鹰喙隘口。伊索尔德爵士的三百守军，已经在雪里挡了公爵军四十天。"],
+    ["伊索尔德", "止步。报上名来，还有——你们宣誓效忠的是谁。", "isolde"],
+    ["加雷斯", "加雷斯，先王的卫士。伊索尔德，你小时候那杆木枪，还是我削的。", "gareth"],
+    ["伊索尔德", "……加雷斯叔叔。那么您身后这位，就是殿下了。", "isolde"],
+    ["艾莉诺", "我不是来求庇护的，爵士。我是来请你，跟我一起回王都。", "elinor"],
+    ["伊索尔德", "殿下来得不巧。山下那位，今早刚送来最后通牒。", "isolde"],
+    ["铁面将军罗德里克", "伊索尔德！交出公主，开关投降。公爵答应，只砍你一个人的头。", "roderick"],
+    ["伊索尔德", "条件真优厚。罗德里克，你那副铁面具底下，还剩几分脸面？", "isolde"],
+    ["铁面将军罗德里克", "脸面守不住关。全军，上山。", "roderick"],
+    ["雷恩", "他人多。但在雪地里往上爬的是他，不是我们。", "rayne"],
+    ["伊索尔德", "说得好，磨坊小子。那就让他爬。", "isolde"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["伊索尔德", "岩石之间只容两人并肩。把他们堵在窄处，一个一个收拾。", "isolde"]]},
+    {"hp": "roderick", "below": 0.5, "say": [["铁面将军罗德里克", "我向那顶冠宣过誓……誓言是收不回的！", "roderick"]]}
+  ],
+  "outro": [
+    ["铁面将军罗德里克", "咳……你们赢了。可你们根本不知道，王都如今是什么样子。", "roderick"],
+    ["伊索尔德", "那就说来听听。", "isolde"],
+    ["铁面将军罗德里克", "公爵三个月没摘过灰冠了。不是不想摘。王座厅里站岗的，一多半是死人。", "roderick"],
+    ["艾莉诺", "叔父他……", "elinor"],
+    ["铁面将军罗德里克", "去吧，殿下。趁他还认得出你。", "roderick"],
+    ["旁白", "铁面将军没有再说话。山下的公爵军放倒了旗，一半散去，一半上了山。"],
+    ["伊索尔德", "隘口的兵归殿下了。回王都的路，我来开。", "isolde"],
+    ["布鲁诺", "三百人的军饷，谁出？……我就问问。", "bruno"]
+  ],
+  "reward": {"gold": 1100, "items": ["elixir", "potion"]},
+  "shop": ["potion", "elixir", "ether", "antidote", "steelSword", "steelLance", "battleAxe", "longBow", "crystalStaff", "mace", "stiletto", "chainMail", "blessedRobe", "furCloak", "powerBand", "swiftRing", "wardCharm"]
+}

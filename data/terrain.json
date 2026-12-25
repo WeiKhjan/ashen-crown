@@ -1,0 +1,18 @@
+{
+  "G": {"name": "草地", "cost": {"foot": 1, "armor": 1}, "def": 0, "avoid": 0, "h": 0.0},
+  "R": {"name": "道路", "cost": {"foot": 1, "armor": 1}, "def": 0, "avoid": 0, "h": 0.0},
+  "F": {"name": "森林", "cost": {"foot": 2, "armor": 3}, "def": 20, "avoid": 15, "h": 0.0},
+  "H": {"name": "丘陵", "cost": {"foot": 2, "armor": 2}, "def": 15, "avoid": 10, "h": 0.7, "level": 1},
+  "M": {"name": "山岩", "cost": {"foot": 3, "armor": 99}, "def": 30, "avoid": 25, "h": 1.5, "level": 2},
+  "S": {"name": "沙地", "cost": {"foot": 2, "armor": 2}, "def": 0, "avoid": 5, "h": 0.0},
+  "N": {"name": "雪地", "cost": {"foot": 2, "armor": 2}, "def": 5, "avoid": 0, "h": 0.05},
+  "T": {"name": "浅滩", "cost": {"foot": 3, "armor": 99}, "def": 0, "avoid": 0, "h": -0.35},
+  "W": {"name": "深水", "cost": {"foot": 99, "armor": 99}, "def": 0, "avoid": 0, "h": -0.9},
+  "B": {"name": "木桥", "cost": {"foot": 1, "armor": 1}, "def": 0, "avoid": 0, "h": 0.12},
+  "V": {"name": "村舍", "cost": {"foot": 1, "armor": 1}, "def": 15, "avoid": 10, "heal": 10, "h": 0.0},
+  "C": {"name": "石板", "cost": {"foot": 1, "armor": 1}, "def": 10, "avoid": 5, "h": 0.05},
+  "K": {"name": "红毯", "cost": {"foot": 1, "armor": 1}, "def": 10, "avoid": 5, "h": 0.08},
+  "X": {"name": "城墙", "cost": {"foot": 99, "armor": 99}, "def": 0, "avoid": 0, "h": 0.0, "wall": true},
+  "Y": {"name": "石柱", "cost": {"foot": 99, "armor": 99}, "def": 0, "avoid": 0, "h": 0.05, "pillar": true},
+  "A": {"name": "圣坛", "cost": {"foot": 1, "armor": 1}, "def": 20, "avoid": 10, "heal": 15, "h": 0.18}
+}

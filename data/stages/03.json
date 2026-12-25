@@ -1,0 +1,63 @@
+{
+  "id": "s03", "no": 3, "chapter": "第三章　过桥的价钱", "title": "石桥税卡",
+  "mood": "day", "music": "battle",
+  "map": [
+    "FFGGGGGWWWGGGFFFGG",
+    "FGGGFGGWWWGGHHGFGG",
+    "GGGFFGGTTTGGGHGGGG",
+    "GGGGGGGWWWGGGGGVGG",
+    "GGHGGGGWWWXCCCGGGG",
+    "RRRRRRRBBBCCCCRRRR",
+    "GGGGGGGWWWXCCVGGGG",
+    "GFGGGGWWWWGGGGGGFG",
+    "FFGGGGWWWGGGFFGGFF",
+    "FGGGGGTTTGGFFGGGGF",
+    "GGGFGGWWWGGGGGGHGG",
+    "GGFFGGWWWGGGGHHHGG"
+  ],
+  "deploy": [[1, 5], [2, 5], [1, 4], [1, 6], [0, 5], [2, 6], [0, 4], [0, 6]],
+  "max": 8,
+  "join": ["bruno"],
+  "enemies": [
+    {"cls": "soldier", "lv": 4, "x": 8, "y": 5, "ai": "charge"},
+    {"cls": "bandit", "lv": 4, "x": 9, "y": 9, "ai": "charge", "drop": "herb"},
+    {"cls": "soldier", "lv": 5, "x": 12, "y": 3, "ai": "charge"},
+    {"cls": "bandit", "lv": 5, "x": 11, "y": 8, "ai": "charge"},
+    {"cls": "bowman", "lv": 5, "x": 10, "y": 2, "ai": "hold"},
+    {"cls": "pikeman", "lv": 5, "x": 10, "y": 5, "ai": "hold"},
+    {"cls": "bowman", "lv": 4, "x": 11, "y": 6, "ai": "hold", "drop": "antidote"},
+    {"cls": "ironclad", "lv": 5, "x": 11, "y": 5, "ai": "hold", "drop": "potion"},
+    {"cls": "warlord", "lv": 9, "x": 12, "y": 5, "ai": "guard", "boss": true, "npc": "hagen", "id": "hagen", "weapon": "ironSword", "drop": "steelSword"}
+  ],
+  "win": {"type": "boss"},
+  "objective": "击败税吏队长哈根",
+  "intro": [
+    ["旁白", "灰河上只有一座石桥通向北岸。桥头新立了税卡，税目写满了三块木板。"],
+    ["税吏队长哈根", "过桥税、车马税、落灰清扫税。带着修女的，另收一份祈祷税。", "hagen"],
+    ["雷恩", "落灰清扫税？灰是你们公爵招来的，倒要我们掏钱扫？", "rayne"],
+    ["税吏队长哈根", "嘴硬的加倍。布鲁诺！去把这几个穷鬼的行李卸了。", "hagen"],
+    ["布鲁诺", "先说我的事，队长。三个月的军饷，今天能结了吗？", "bruno"],
+    ["税吏队长哈根", "下个月。公爵大人的金库眼下……周转不开。", "hagen"],
+    ["布鲁诺", "上个月你也这么说。上上个月也是。", "bruno"],
+    ["布鲁诺", "喂，那边的小子。你们雇人吗？管饭就行，斧头我自带。", "bruno"],
+    ["雷恩", "管饭，分战利品，欠饷不超过三天。", "rayne"],
+    ["布鲁诺", "成交。队长，我的辞呈——就写在斧头上了。", "bruno"],
+    ["税吏队长哈根", "反了！把桥给我守死，一个也别放过来！", "hagen"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["茜拉", "上下游都有浅滩，水只到腰。穿铁甲的别想了，轻装的可以绕。", "sera"]]},
+    {"hp": "hagen", "below": 0.5, "say": [["税吏队长哈根", "我有公爵的委任状！殴打税吏，是要罚款的！", "hagen"]]}
+  ],
+  "outro": [
+    ["税吏队长哈根", "那张单子……是王都发下来的……盖的是灰色的印……", "hagen"],
+    ["茜拉", "灰色的印。不是公爵的纹章？", "sera"],
+    ["加雷斯", "是那个炼金术士的。灰袍赛勒斯——就是他劝公爵戴上灰冠的。", "gareth"],
+    ["布鲁诺", "税箱里有四百多个银币。我那份军饷，我自己结了，没意见吧？", "bruno"],
+    ["雷恩", "结。剩下的买粮，分给河对岸的村子。", "rayne"],
+    ["艾莉诺", "过了桥再走两天，就是圣露修道院。我在那里长大，院长会收留我们。", "elinor"],
+    ["布鲁诺", "修道院？有酒窖吗？", "bruno"],
+    ["艾莉诺", "有。不过钥匙挂在院长腰上，至今没人敢去拿。", "elinor"]
+  ],
+  "reward": {"gold": 550, "items": ["potion", "herb"]},
+  "shop": ["herb", "potion", "antidote", "ironSword", "ironLance", "handAxe", "shortBow", "longBow", "oakStaff", "mace", "paddedCoat", "leatherArmor", "robe", "furCloak"]
+}

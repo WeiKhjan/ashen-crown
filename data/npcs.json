@@ -1,0 +1,12 @@
+{
+  "volk": {"name": "屠夫沃克", "look": {"hair_style": "bald", "beard": true, "hair": "2a1a10", "color": "5a2a22", "fur": "4a3a2c", "size": 1.12}},
+  "hagen": {"name": "税吏队长哈根", "look": {"hair": "6a4a2a", "helm": "kettle", "color": "7a2a2a", "cape": "7a2a2a"}},
+  "cyrus": {"name": "灰袍赛勒斯", "look": {"hair": "d8d8d8", "hair_style": "bald", "helm": "hood", "color": "3a3a3e", "skin": "d8d0c8"}},
+  "roderick": {"name": "铁面将军罗德里克", "look": {"helm": "great", "color": "2e2e34", "cape": "6a1a1a", "size": 1.15}},
+  "morgan": {"name": "摄政公爵莫尔根", "look": {"hair": "3a3a3a", "beard": true, "helm": "crown", "helm_color": "8a8a8a", "color": "2a2a30", "cape": "4a1a4a", "fur": "d8d0c0", "size": 1.1}},
+  "villager": {"name": "村民", "look": {"hair": "6a4a2a", "color": "7a6a4a"}},
+  "abbess": {"name": "院长玛尔塔", "look": {"female": true, "hair": "d8d8d8", "helm": "hood", "helm_color": "e8e2d0", "color": "e8e2d0"}},
+  "otto": {"name": "军士奥托", "look": {"hair": "8a5a2a", "beard": true, "helm": "kettle", "color": "7a2a2a", "size": 1.05}},
+  "soldier": {"name": "公爵军士兵", "look": {"hair": "4a3a2a", "helm": "nasal", "color": "7a2a2a"}},
+  "greyrobe": {"name": "灰袍术士", "look": {"hair_style": "bald", "helm": "hood", "helm_color": "4a4a50", "color": "4a4a50", "skin": "d8d0c8"}}
+}

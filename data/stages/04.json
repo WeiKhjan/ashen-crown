@@ -1,0 +1,79 @@
+{
+  "id": "s04", "no": 4, "chapter": "第四章　墓园不再安眠", "title": "圣露修道院",
+  "mood": "dusk", "music": "dark",
+  "map": [
+    "FFGHGGHGGGHGGHGGFF",
+    "FGGGGGGGGGGGGGGGGF",
+    "GGHGGHGGRGGHGGHGGG",
+    "GXXXXXXXCXXXXXXXXG",
+    "GXCCCCCCCCCCCCCCXG",
+    "GXCCXXCCCCCCXXCCXG",
+    "GXCCXCCCCCCCCXCCXG",
+    "RCCCCCCCAACCCCCCCR",
+    "GXCCXCCCCCCCCXCCXG",
+    "GXCCXXCCCCCCXXCCXG",
+    "GXCCCCCCCCCCCCCCXG",
+    "GXXXXXXXXXXXXXXXXG",
+    "GVGGVGGGGGGVGGGFFG",
+    "FGGGGGGGGGGGGGFFFF"
+  ],
+  "deploy": [[8, 8], [9, 8], [7, 8], [10, 8], [8, 9], [9, 9], [7, 9], [10, 9]],
+  "max": 8,
+  "join": ["finn"],
+  "enemies": [
+    {"cls": "ashen", "lv": 4, "x": 9, "y": 2, "ai": "charge", "drop": "herb"},
+    {"cls": "ashen", "lv": 5, "x": 8, "y": 1, "ai": "charge"},
+    {"cls": "ashen", "lv": 5, "x": 5, "y": 1, "ai": "charge"},
+    {"cls": "ashen", "lv": 5, "x": 11, "y": 1, "ai": "charge"},
+    {"cls": "ashen", "lv": 6, "x": 3, "y": 0, "ai": "charge", "drop": "potion"},
+    {"cls": "ashen", "lv": 6, "x": 13, "y": 0, "ai": "charge"}
+  ],
+  "win": {"type": "survive", "turns": 7},
+  "objective": "守住圣泉，坚持七个回合",
+  "intro": [
+    ["旁白", "圣露修道院的钟楼出现在黄昏里。墓园的石碑上，积了一指厚的灰。"],
+    ["院长玛尔塔", "艾莉诺。你瘦了，还带回来一群没擦靴子的人。", "abbess"],
+    ["艾莉诺", "院长……对不起，我只想得到这里。", "elinor"],
+    ["院长玛尔塔", "说什么傻话，这儿是你的家。倒是墓园，三天前起，夜里总有动静。", "abbess"],
+    ["菲恩", "是、是灰的缘故！禁书上写着：星铁之冠无主则灰落，灰落之处，死者不眠。", "finn"],
+    ["院长玛尔塔", "菲恩。禁书库的锁，是谁打开的？", "abbess"],
+    ["菲恩", "……门自己开的。大概。", "finn"],
+    ["加雷斯", "晚点再审他。听——墓园里有东西在刨土。", "gareth"],
+    ["雷恩", "那些是……人？他们胸口还别着下葬时的花。", "rayne"],
+    ["院长玛尔塔", "是我亲手埋下去的人。孩子们，守住圣泉，撑到晚钟敲完。灰烬怕那钟声。", "abbess"],
+    ["菲恩", "我、我会放火！书上学的！请别把我一个人留在藏书室！", "finn"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["加雷斯", "北门只容一人进出。我去堵门，其余的人别离圣泉太远。", "gareth"]]},
+    {"turn": 3, "say": [["院长玛尔塔", "西门外是旧墓地……连一百年前下葬的，也起来了。", "abbess"]],
+      "spawn": [
+        {"cls": "ashen", "lv": 6, "x": 0, "y": 6, "ai": "charge"},
+        {"cls": "ashen", "lv": 5, "x": 0, "y": 7, "ai": "charge", "drop": "ether"},
+        {"cls": "ashen", "lv": 6, "x": 0, "y": 8, "ai": "charge"}
+      ]},
+    {"turn": 5, "say": [
+        ["菲恩", "东门！有活人跟灰烬兵走在一起——穿灰袍的！", "finn"],
+        ["灰袍术士", "交出王血。灰冠需要她，活的死的，都行。", "greyrobe"]
+      ],
+      "spawn": [
+        {"cls": "warlock", "lv": 7, "x": 17, "y": 7, "ai": "charge", "npc": "greyrobe", "id": "greyrobe", "drop": "crystalStaff"},
+        {"cls": "soldier", "lv": 6, "x": 17, "y": 6, "ai": "charge"},
+        {"cls": "pikeman", "lv": 6, "x": 17, "y": 8, "ai": "charge"},
+        {"cls": "ashen", "lv": 7, "x": 17, "y": 5, "ai": "charge"}
+      ]},
+    {"turn": 7, "say": [["院长玛尔塔", "晚钟就要响了。再撑一口气，孩子们！", "abbess"]]},
+    {"dead": "greyrobe", "say": [["灰袍术士", "赛勒斯大人……会收下你们所有人的灰……", "greyrobe"]]}
+  ],
+  "outro": [
+    ["旁白", "晚钟响了七下。灰烬兵像断了线的木偶，一个接一个倒回尘土里。"],
+    ["艾莉诺", "那个术士说，灰冠「需要」我。叔父不是只想要我的命吗？", "elinor"],
+    ["菲恩", "书上说，星铁之冠只认王血。没有王血的人戴它，就得拿王血去喂。", "finn"],
+    ["加雷斯", "所以匪徒才要抓活的。赛勒斯那条老狗……", "gareth"],
+    ["院长玛尔塔", "钟只护得住这里一夜。艾莉诺，你得走，往北去鹰喙隘口。", "abbess"],
+    ["院长玛尔塔", "菲恩，你跟着去。禁书是你偷看的，这笔账就由你去还。", "abbess"],
+    ["菲恩", "这算……惩罚吗？", "finn"],
+    ["院长玛尔塔", "算出差。活着回来，我再罚你。", "abbess"]
+  ],
+  "reward": {"gold": 700, "items": ["ether", "potion"]},
+  "shop": ["herb", "potion", "ether", "antidote", "ironSword", "steelSword", "ironLance", "steelLance", "handAxe", "battleAxe", "longBow", "oakStaff", "mace", "leatherArmor", "chainMail", "robe", "furCloak"]
+}

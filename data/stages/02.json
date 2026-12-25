@@ -1,0 +1,60 @@
+{
+  "id": "s02", "no": 2, "chapter": "第二章　雾里的弓弦", "title": "雾林小径",
+  "mood": "fog", "music": "battle",
+  "map": [
+    "FFFGGFGRRGFFFGFF",
+    "FFGGGGGRGGGFGGGF",
+    "FGGFFGGRGGGGGFFF",
+    "GGGFGGRRGFFGGGFF",
+    "GFGGGGRGGGFGGGGF",
+    "TTTTGGRGGTTTTGFF",
+    "GGFTTTBTTTFGTTGF",
+    "GGGFGGRGGGGGFGGF",
+    "FGGGGFRRGGFFGGFF",
+    "FFGGGGGRGGGFFGGF",
+    "FFFGGGGRRGGGFFFF",
+    "FFFFGGGGRGGFFFFF"
+  ],
+  "deploy": [[7, 10], [8, 10], [8, 11], [6, 10], [7, 11], [9, 10], [6, 11], [9, 11]],
+  "max": 6,
+  "join": ["sera"],
+  "enemies": [
+    {"cls": "soldier", "lv": 2, "x": 6, "y": 4, "ai": "charge"},
+    {"cls": "soldier", "lv": 2, "x": 8, "y": 3, "ai": "charge"},
+    {"cls": "pikeman", "lv": 3, "x": 4, "y": 4, "ai": "charge", "drop": "herb"},
+    {"cls": "bowman", "lv": 2, "x": 9, "y": 4, "ai": "hold"},
+    {"cls": "bandit", "lv": 3, "x": 12, "y": 4, "ai": "charge"},
+    {"cls": "bowman", "lv": 3, "x": 4, "y": 2, "ai": "hold", "drop": "herb"},
+    {"cls": "soldier", "lv": 3, "x": 10, "y": 2, "ai": "hold"},
+    {"cls": "soldier", "lv": 5, "x": 7, "y": 1, "ai": "hold", "npc": "otto", "id": "otto", "drop": "ironSword"}
+  ],
+  "win": {"type": "rout"},
+  "objective": "击退公爵军的征粮队",
+  "intro": [
+    ["旁白", "离开榛木村的第三天，大路钻进了雾林。雾里夹着灰，十步之外不辨人马。"],
+    ["加雷斯", "停。路上的车辙是新的，而且太深——是运粮的大车。", "gareth"],
+    ["雷恩", "征粮队？这个时节，林子里的村子哪还有余粮可征。", "rayne"],
+    ["茜拉", "没有了。上个月他们把麦种都拉走了，顺手吊死了不肯开仓的人。", "sera"],
+    ["雷恩", "……你是谁？先把箭从我鼻子上挪开再说。", "rayne"],
+    ["茜拉", "茜拉，这片林子的猎人。你们没穿公爵的红袍，所以还活着。", "sera"],
+    ["艾莉诺", "他们吊死的人里……有你的亲人吗？", "elinor"],
+    ["茜拉", "我父亲。别可怜我，修女。前面雾里有八个，借我几把刀就行。", "sera"],
+    ["军士奥托", "林子里有人！管他是谁——干粮和靴子，一并征了！", "otto"],
+    ["加雷斯", "省得商量了。小子，护好侧翼。", "gareth"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["茜拉", "溪上只有那一座木板桥，披甲的蹚不了水。让他们自己挤上来。", "sera"]]},
+    {"hp": "otto", "below": 0.5, "say": [["军士奥托", "我只是照单子办事！单子上写的是「全部」！", "otto"]]}
+  ],
+  "outro": [
+    ["雷恩", "一车麦种，两桶腌肉，还有……一袋童鞋？他们连这个都征。", "rayne"],
+    ["茜拉", "单子上写的是「一切可用之物」。军士识字不多，照办得很认真。", "sera"],
+    ["加雷斯", "麦种还给林子里的村子。其余的我们带走，北上的路还长。", "gareth"],
+    ["艾莉诺", "茜拉，谢谢你。接下来你打算去哪儿？", "elinor"],
+    ["茜拉", "征粮队是石桥税卡派出来的。我想去问问那里的队长，单子是谁写的。", "sera"],
+    ["雷恩", "正好顺路。不过说好了，下回先打招呼，再拿箭指人。", "rayne"],
+    ["茜拉", "我尽量。", "sera"]
+  ],
+  "reward": {"gold": 400, "items": ["herb", "potion"]},
+  "shop": ["herb", "potion", "antidote", "ironSword", "ironLance", "handAxe", "shortBow", "oakStaff", "paddedCoat", "leatherArmor"]
+}

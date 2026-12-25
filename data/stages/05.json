@@ -1,0 +1,71 @@
+{
+  "id": "s05", "no": 5, "chapter": "第五章　宵禁之夜", "title": "灰雾镇",
+  "mood": "night", "music": "dark",
+  "map": [
+    "XXXXXXXXXXXXXXXXXXXX",
+    "XVCCCCCXXCCCCCCVXCCX",
+    "XCXXXCCXXCXXXXCCXCXX",
+    "XCXXXCVXXCXXVXCXXCCX",
+    "XCCCCCCCCCCXXXCCCCCX",
+    "RRRRRCXXRRCCCCCXXCRR",
+    "RRRRRCXXRRCXXCCXXCRR",
+    "XCCXXCCCCCCXXCCCCCCX",
+    "XCVXXCXXXCXXXVCXXCXX",
+    "XCCCCCXXXCCCCCCXXVCX",
+    "XXXXXXXXXXXXXXXXXXXX"
+  ],
+  "deploy": [[2, 5], [2, 6], [1, 5], [1, 6], [3, 5], [3, 6], [0, 5], [0, 6]],
+  "max": 8,
+  "join": ["vera"],
+  "enemies": [
+    {"cls": "soldier", "lv": 7, "x": 9, "y": 5, "ai": "charge"},
+    {"cls": "soldier", "lv": 7, "x": 9, "y": 6, "ai": "charge", "drop": "herb"},
+    {"cls": "bowman", "lv": 7, "x": 10, "y": 4, "ai": "hold"},
+    {"cls": "pikeman", "lv": 8, "x": 8, "y": 7, "ai": "hold"},
+    {"cls": "soldier", "lv": 8, "x": 13, "y": 5, "ai": "hold", "drop": "potion"},
+    {"cls": "bowman", "lv": 8, "x": 14, "y": 4, "ai": "hold"},
+    {"cls": "pikeman", "lv": 8, "x": 14, "y": 7, "ai": "hold"},
+    {"cls": "ironclad", "lv": 8, "x": 17, "y": 5, "ai": "hold"},
+    {"cls": "ironclad", "lv": 9, "x": 17, "y": 6, "ai": "hold", "drop": "potion"},
+    {"cls": "warlock", "lv": 9, "x": 18, "y": 6, "ai": "hold", "npc": "greyrobe", "id": "townlock", "drop": "swiftRing"}
+  ],
+  "win": {"type": "reach", "at": [19, 5]},
+  "objective": "让任意一人抵达街道尽头的城门",
+  "intro": [
+    ["旁白", "通往隘口的路穿过灰雾镇。镇上已经宵禁，城门口贴着艾莉诺的画像。"],
+    ["雷恩", "赏金五千银币。画得……不太像，鼻子大了一圈。", "rayne"],
+    ["艾莉诺", "请不要评价鼻子。", "elinor"],
+    ["薇拉", "嘘——你们几个，想从正街硬闯城门？街垒后面蹲着两排枪。", "vera"],
+    ["加雷斯", "你又是哪一位？", "gareth"],
+    ["薇拉", "薇拉，只偷贪官的正经飞贼。守备官上周刚吊死我两个伙计。", "vera"],
+    ["布鲁诺", "所以你要报仇？", "bruno"],
+    ["薇拉", "我要出城。城门的钥匙在我手里，可门口那帮人，我一个人打不过。", "vera"],
+    ["雷恩", "你带路，我们开路。出了城门，各走各的也行。", "rayne"],
+    ["薇拉", "爽快。跟紧了，别踩水沟盖——会响。", "vera"],
+    ["灰袍术士", "宵禁之后还在街上的，一律按通敌论处。搜！", "greyrobe"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["薇拉", "正街有两道街垒。走两边的巷子——这镇上的下水道通哪儿，我都清楚。", "vera"]]},
+    {"turn": 4, "say": [
+        ["公爵军士兵", "在那边！吹号，把巷子堵上！", "soldier"],
+        ["薇拉", "后面也来人了。别回头，往城门跑！", "vera"]
+      ],
+      "spawn": [
+        {"cls": "soldier", "lv": 8, "x": 1, "y": 9, "ai": "charge"},
+        {"cls": "soldier", "lv": 8, "x": 2, "y": 9, "ai": "charge"},
+        {"cls": "bowman", "lv": 8, "x": 1, "y": 8, "ai": "charge"}
+      ]},
+    {"dead": "townlock", "say": [["灰袍术士", "跑吧……灰石堡的外城，先王们正等着你们……", "greyrobe"]]}
+  ],
+  "outro": [
+    ["薇拉", "门开了。瞧，我说过钥匙是真的。", "vera"],
+    ["雷恩", "你刚才还说，出了城各走各的。", "rayne"],
+    ["薇拉", "我改主意了。修女的赏金是五千，跟着你们，说不定哪天能涨到一万。", "vera"],
+    ["艾莉诺", "……这算是夸奖吗？", "elinor"],
+    ["薇拉", "算投资。再说，镇上的术士漏过一句：赛勒斯在灰石堡的外城炼灰。", "vera"],
+    ["加雷斯", "外城……那里是王家墓地。他是在拿历代先王的骨头，养那顶冠。", "gareth"],
+    ["雷恩", "先去隘口。伊索尔德爵士手里，有北境最后一支没向公爵宣誓的兵。", "rayne"]
+  ],
+  "reward": {"gold": 900, "items": ["potion", "antidote"]},
+  "shop": ["herb", "potion", "ether", "antidote", "steelSword", "steelLance", "battleAxe", "longBow", "crystalStaff", "mace", "dirk", "stiletto", "leatherArmor", "chainMail", "robe", "furCloak", "powerBand", "swiftRing"]
+}

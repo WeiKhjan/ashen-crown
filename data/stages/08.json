@@ -1,0 +1,66 @@
+{
+  "id": "s08", "no": 8, "chapter": "终章　灰冠", "title": "王座厅",
+  "mood": "hall", "music": "boss",
+  "map": [
+    "XXXXXXXXXXXXXXXXX",
+    "XCCCCCAAKAACCCCCX",
+    "XCCCCCCAKACCCCCCX",
+    "XCCYCCCCKCCCCYCCX",
+    "XCCCCCCCKCCCCCCCX",
+    "XCCYCCYCKCYCCYCCX",
+    "XCCCCCCCKCCCCCCCX",
+    "XCCYCCYCKCYCCYCCX",
+    "XCCCCCCCKCCCCCCCX",
+    "XCCYCCYCKCYCCYCCX",
+    "XCCCCCCCKCCCCCCCX",
+    "XXXXXCCCKCCCXXXXX",
+    "XXXXXCCKKKCCXXXXX",
+    "XXXXXXXCKCXXXXXXX"
+  ],
+  "deploy": [[8, 12], [7, 12], [9, 12], [8, 11], [7, 11], [9, 11], [6, 12], [10, 12]],
+  "max": 8,
+  "enemies": [
+    {"cls": "ashen", "lv": 13, "x": 4, "y": 8, "ai": "charge"},
+    {"cls": "ashen", "lv": 13, "x": 12, "y": 8, "ai": "charge", "drop": "potion"},
+    {"cls": "ashen", "lv": 14, "x": 8, "y": 5, "ai": "charge"},
+    {"cls": "ashen", "lv": 14, "x": 5, "y": 6, "ai": "hold"},
+    {"cls": "ashen", "lv": 14, "x": 11, "y": 6, "ai": "hold"},
+    {"cls": "warlock", "lv": 13, "x": 2, "y": 4, "ai": "hold", "drop": "ether"},
+    {"cls": "warlock", "lv": 13, "x": 14, "y": 4, "ai": "hold"},
+    {"cls": "bowman", "lv": 14, "x": 4, "y": 2, "ai": "hold"},
+    {"cls": "bowman", "lv": 14, "x": 12, "y": 2, "ai": "hold"},
+    {"cls": "ironclad", "lv": 14, "x": 7, "y": 3, "ai": "hold", "drop": "elixir"},
+    {"cls": "ironclad", "lv": 14, "x": 9, "y": 3, "ai": "hold"},
+    {"cls": "warlord", "lv": 20, "x": 8, "y": 1, "ai": "guard", "boss": true, "npc": "morgan", "id": "morgan", "weapon": "knightSword"}
+  ],
+  "win": {"type": "boss"},
+  "objective": "击败摄政公爵莫尔根",
+  "intro": [
+    ["旁白", "王座厅。红毯上落满了灰，两列石柱之间的卫兵，有一半已经不会呼吸。"],
+    ["摄政公爵莫尔根", "艾莉诺。你长高了。……还是说，是我坐得太久了。", "morgan"],
+    ["艾莉诺", "叔父，把冠摘下来吧。我只要您活着，走下那把椅子。", "elinor"],
+    ["摄政公爵莫尔根", "你父亲也这么说。「莫尔根，放下，你撑不起。」他说了一辈子。", "morgan"],
+    ["摄政公爵莫尔根", "我只是想证明他错了。就一次。", "morgan"],
+    ["加雷斯", "所以您在他的杯子里下了毒。", "gareth"],
+    ["摄政公爵莫尔根", "我以为戴上它，就不会再梦见那只杯子。它骗我。它什么都记得。", "morgan"],
+    ["雷恩", "公爵大人，北境的灰已经没过了麦田。您快没有活人可以统治了。", "rayne"],
+    ["摄政公爵莫尔根", "磨坊小子也敢教训国王。——冠在说话。它说，王血来了。", "morgan"],
+    ["摄政公爵莫尔根", "卫兵。把我的侄女带过来。其余的，留在毯子上。", "morgan"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["伊索尔德", "他不会离开王座。先清掉柱子后面的弓手和术士，再合围。", "isolde"]]},
+    {"hp": "morgan", "below": 0.5, "say": [["摄政公爵莫尔根", "别过来……艾莉诺，快走！——不。过来。把血给我。", "morgan"]]}
+  ],
+  "outro": [
+    ["摄政公爵莫尔根", "……停了。它终于，不说话了。", "morgan"],
+    ["艾莉诺", "叔父！", "elinor"],
+    ["摄政公爵莫尔根", "别碰我，孩子，我身上全是灰。替我……给你父亲的墓上，换一束花。", "morgan"],
+    ["旁白", "公爵向前倒下。灰冠从他头上滚落，沿着红毯，一直滚到雷恩的脚边。"],
+    ["菲恩", "别用手碰！它还在找下一个头……", "finn"],
+    ["加雷斯", "殿下有王血，戴上它，灰就会停。可这东西，刚吃掉了您的叔父。", "gareth"],
+    ["艾莉诺", "雷恩。它停在你脚边。交给我，还是砸碎它——我想听你的。", "elinor"],
+    ["雷恩", "……让一个磨坊小子替王国拿主意。行吧。", "rayne"]
+  ],
+  "reward": {"gold": 2000, "items": []},
+  "shop": []
+}

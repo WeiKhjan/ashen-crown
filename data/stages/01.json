@@ -1,0 +1,56 @@
+{
+  "id": "s01", "no": 1, "chapter": "第一章　灰烬落在北境", "title": "榛木村的黄昏",
+  "mood": "dusk", "music": "battle",
+  "map": [
+    "FFGGGGGGHHGGGFFF",
+    "FGGVGGGGHGGGGGFF",
+    "GGRRRGGGGGGFGGGF",
+    "GVRGRRRGGGFFGGGG",
+    "GGRGGGRRRRRRRRRR",
+    "GGRVGGGTTGGGGGGG",
+    "GGRRRGTTTTGGHGGG",
+    "GVGGRGGTTGGHHGGG",
+    "GGGGRRGGGGGGGFGG",
+    "FGGGGRGGGGGFFFGG",
+    "FFGGGRGGGGGGFFFG"
+  ],
+  "deploy": [[3, 4], [2, 4], [2, 5], [3, 6], [1, 4], [3, 3]],
+  "max": 6,
+  "join": ["gareth", "elinor"],
+  "enemies": [
+    {"cls": "bandit", "lv": 1, "x": 9, "y": 3, "ai": "charge"},
+    {"cls": "bandit", "lv": 1, "x": 10, "y": 5, "ai": "charge"},
+    {"cls": "bandit", "lv": 1, "x": 11, "y": 8, "ai": "charge", "drop": "herb"},
+    {"cls": "bandit", "lv": 2, "x": 12, "y": 4, "ai": "charge"},
+    {"cls": "bowman", "lv": 1, "x": 12, "y": 6, "ai": "hold"},
+    {"cls": "bandit", "lv": 2, "x": 13, "y": 2, "ai": "hold"},
+    {"cls": "bandit", "lv": 3, "x": 14, "y": 4, "ai": "hold", "boss": true, "npc": "volk", "id": "volk", "weapon": "handAxe", "drop": "potion"}
+  ],
+  "win": {"type": "rout"},
+  "objective": "击退所有匪徒",
+  "intro": [
+    ["旁白", "老王奥德里克下葬的第七天，北境的天空飘起了灰。"],
+    ["旁白", "榛木村的人以为那是远处烧荒的烟。直到马蹄声从大路上传来。"],
+    ["雷恩", "磨坊的风车都停了……这灰到底是打哪儿来的？", "rayne"],
+    ["加雷斯", "小子，这村子有民兵吗？后面有三十来个匪徒，半刻钟就到。", "gareth"],
+    ["雷恩", "民兵队就我一个值夜的。你们是谁？那位修女受伤了？", "rayne"],
+    ["艾莉诺", "我没事。是我们把祸事引到这里来的……对不起。", "elinor"],
+    ["加雷斯", "现在不是道歉的时候。小子，会使剑吗？", "gareth"],
+    ["雷恩", "练过三年木剑。够不够，打了才知道。", "rayne"],
+    ["屠夫沃克", "公爵大人说了：修女要活的，其余的，一个不留！", "volk"]
+  ],
+  "events": [
+    {"turn": 2, "say": [["加雷斯", "守住村口的路。让他们过了河，村子就完了。", "gareth"]]},
+    {"hp": "volk", "below": 0.5, "say": [["屠夫沃克", "一个磨坊小子……也敢伤我？！", "volk"]]}
+  ],
+  "outro": [
+    ["雷恩", "他们说「公爵大人」。一伙匪徒，怎么会替公爵办事？", "rayne"],
+    ["加雷斯", "因为他们本来就是莫尔根公爵雇来的。小子，你救的这位，是先王的独女。", "gareth"],
+    ["艾莉诺", "叔父戴上了灰冠，说是我毒死了父王。整个王国都在找我。", "elinor"],
+    ["雷恩", "……那灰，是从王都飘来的？", "rayne"],
+    ["艾莉诺", "灰冠不认没有王血的人。他每戴一天，灰就落得更远一些。", "elinor"],
+    ["雷恩", "村子待不下去了，他们还会再来。算我一个——总得有人把你们送到北边去。", "rayne"]
+  ],
+  "reward": {"gold": 300, "items": ["herb", "herb"]},
+  "shop": ["herb", "potion", "antidote", "ironSword", "ironLance", "shortBow", "oakStaff", "paddedCoat", "leatherArmor"]
+}
