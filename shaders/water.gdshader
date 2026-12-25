@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_back, specular_schlick_ggx;
 uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform vec3 shallow : source_color = vec3(0.25, 0.5, 0.52);
-uniform vec3 deep : source_color = vec3(0.07, 0.2, 0.28);
+uniform vec3 shallow : source_color = vec3(0.2, 0.55, 0.62);
+uniform vec3 deep : source_color = vec3(0.05, 0.26, 0.4);
 varying vec3 wpos;
 
 void vertex() {
@@ -19,6 +19,6 @@ void fragment() {
 	ALBEDO = mix(deep, shallow, 0.45 + 0.3 * n1.r) ;
 	ALPHA = 0.78 + 0.2 * f;
 	ROUGHNESS = 0.08;
-	METALLIC = 0.2;
+	METALLIC = 0.0;
 	SPECULAR = 0.7;
 }

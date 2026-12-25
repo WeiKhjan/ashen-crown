@@ -43,10 +43,15 @@ func _ready() -> void:
 				Save.bag = back[2]
 				b.queue_free()
 				await get_tree().process_frame
+			var down := []
+			for u in b.f.units:
+				if u.hero and u.hp <= 0:
+					down.append(u.id.left(3))
+			var left := b.f.team("enemy").size()
 			var lv := []
 			for id in Save.order:
 				lv.append("%s%d" % [id.left(3), int(Save.party[id]["lv"])])
-			print("STAGE %02d %-8s try %d turn %2d  %s  %d ms  party %s" % [i + 1, b.result if b.result != "" else "HUNG", tries, b.turn, str(b.stats), Time.get_ticks_msec() - t0, " ".join(lv)])
+			print("STAGE %02d %-8s try %d turn %2d  %s  %d ms  party %s  down %s foes left %d" % [i + 1, b.result if b.result != "" else "HUNG", tries, b.turn, str(b.stats), Time.get_ticks_msec() - t0, " ".join(lv), ",".join(down), left])
 			if b.result != "win":
 				bad += 1
 			var rw: Dictionary = st.get("reward", {})

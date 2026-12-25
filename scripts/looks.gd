@@ -147,7 +147,7 @@ static func _guard(t: int, c: Color) -> Dictionary:
 				"gorget": [MAIL, "mail"], "cape": _dim(c, 0.25), "cape_len": 0.6, "shield": c, "shield_kind": "kite"}
 	return {"torso": [STEEL, "plate"], "arms": [STEEL, "plate"], "forearms": [STEEL, "plate"], "hands": [STEEL, "plate"],
 		"legs": [STEEL, "plate"], "feet": [STEEL, "plate"], "underskirt": [MAIL, "mail", 0.5], "tabard": [c, "cloth", 0.62], "hem": GILT,
-		"belt": DARK_HIDE, "buckle": GILT, "trim": GILT, "helm": "barbute", "helm_color": STEEL, "plume": c.lightened(0.1), "bracers": [STEEL, "plate"], "pauldrons": STEEL,
+		"belt": DARK_HIDE, "buckle": GILT, "trim": GILT, "helm": "barbute", "helm_color": STEEL, "plume": Color("6e2320"), "bracers": [STEEL, "plate"], "pauldrons": STEEL,
 		"knees": STEEL, "gorget": [STEEL, "plate"], "cape": _dim(c, 0.2), "cape_len": 0.88, "fur": WOLF, "shield": c, "shield_kind": "kite", "shield_band": GILT}
 
 static func _halberdier(t: int, c: Color) -> Dictionary:
@@ -157,7 +157,7 @@ static func _halberdier(t: int, c: Color) -> Dictionary:
 			"helm": "sallet", "helm_color": OLD_STEEL, "bracers": [OLD_STEEL, "plate"], "pauldrons": OLD_STEEL, "knees": OLD_STEEL, "strap": HIDE}
 	return {"torso": [BLACK_STEEL, "plate"], "arms": [MAIL, "mail"], "forearms": [BLACK_STEEL, "plate"], "hands": [BLACK_STEEL, "plate"],
 		"legs": [BLACK_STEEL, "plate"], "feet": [BLACK_STEEL, "plate"], "underskirt": [MAIL, "mail", 0.45], "skirt": [c, "cloth", 0.34], "hem": GILT, "belt": DARK_HIDE, "buckle": GILT,
-		"trim": GILT, "helm": "sallet", "helm_color": Color("565b63"), "plume": c.lightened(0.15), "bracers": [Color("565b63"), "plate"], "pauldrons": Color("565b63"),
+		"trim": GILT, "helm": "sallet", "helm_color": Color("565b63"), "plume": Color("6e2320"), "bracers": [Color("565b63"), "plate"], "pauldrons": Color("565b63"),
 		"knees": Color("565b63"), "gorget": [Color("565b63"), "plate"], "fur": BEAR, "fur_size": 1.15}
 
 static func _lancer(t: int, c: Color) -> Dictionary:
@@ -201,11 +201,11 @@ static func _crossbow(t: int, c: Color) -> Dictionary:
 static func _fighter(t: int, c: Color) -> Dictionary:
 	match t:
 		0:
-			return {"torso": [HIDE, "leather"], "forearms": [LINEN, "cloth"], "hands": [DARK_HIDE, "leather"],
+			return {"torso": [HIDE, "leather"], "arms": [_dim(c, 0.15), "cloth"], "forearms": [LINEN, "cloth"], "hands": [DARK_HIDE, "leather"],
 				"legs": [WOOL, "cloth"], "feet": [HIDE, "leather"], "skirt": [c, "wool", 0.32], "hem": _dim(c, 0.4), "belt": DARK_HIDE, "strap": DARK_HIDE,
 				"bracers": [DARK_HIDE, "leather"], "pauldrons": [DARK_HIDE, "leather"], "pauldron_side": "l", "buckle": OLD_STEEL}
 		1:
-			return {"torso": [HIDE, "leather"], "forearms": [DARK_HIDE, "leather"], "hands": [DARK_HIDE, "leather"],
+			return {"torso": [HIDE, "leather"], "arms": [_dim(c, 0.15), "quilt"], "forearms": [DARK_HIDE, "leather"], "hands": [DARK_HIDE, "leather"],
 				"legs": [DARK_HIDE, "leather"], "feet": [DARK_HIDE, "leather"], "underskirt": [c, "wool", 0.42], "skirt": [HIDE, "scale", 0.24], "belt": DARK_HIDE, "strap": DARK_HIDE,
 				"bracers": [OLD_STEEL, "plate"], "fur": BEAR, "fur_size": 1.15, "buckle": BRASS}
 	return {"torso": [MAIL, "scale"], "arms": [MAIL, "mail"], "forearms": [MAIL, "mail"], "hands": [OLD_STEEL, "plate"],
@@ -265,7 +265,7 @@ static func _rogue(t: int, c: Color) -> Dictionary:
 # ---------------------------------------------------------------- the duke's men and worse
 static func _bandit(t: int, c: Color) -> Dictionary:
 	if t == 0:
-		return {"torso": [c, "leather"], "forearms": [LINEN.darkened(0.35), "cloth"], "legs": [WOOL, "cloth"], "feet": [HIDE, "leather"],
+		return {"torso": [c, "leather"], "arms": [LINEN.darkened(0.35), "cloth"], "forearms": [LINEN.darkened(0.35), "cloth"], "legs": [WOOL, "cloth"], "feet": [HIDE, "leather"],
 			"skirt": [_dim(c, 0.3), "wool", 0.3], "belt": DARK_HIDE, "strap": DARK_HIDE, "bracers": [DARK_HIDE, "leather"], "fur": Color("5d4c3a"), "fur_size": 0.85,
 			"beard": true, "hair": Color("2e2016"), "hair_style": "bob"}
 	return {"torso": [c, "scale"], "arms": [WOOL, "quilt"], "forearms": [WOOL, "quilt"], "hands": [DARK_HIDE, "leather"], "legs": [DARK_HIDE, "leather"], "feet": [DARK_HIDE, "leather"],

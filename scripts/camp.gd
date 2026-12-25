@@ -1,0 +1,304 @@
+class_name Camp
+extends Node3D
+## Between battles: look over the party, change equipment, visit the merchant, march on.
+
+signal leave(where: String)   # "battle" | "title"
+
+const SLOT := {"weapon": "武器", "armor": "护甲", "acc": "饰品"}
+const SLOT_TYPE := {"weapon": "weapon", "armor": "armor", "acc": "acc"}
+
+var back: Backdrop
+var root: Control
+var _who := ""
+var _tab := "hero"
+var _slot := ""
+var _left: VBoxContainer
+var _right: VBoxContainer
+var _gold: Label
+var _shown := ""
+
+func _ready() -> void:
+	back = Backdrop.new()
+	add_child(back)
+	back.setup("camp", "night")
+	back.radius = 6.2
+	back.height = 1.1
+	back.sway = 0.25
+	var c := back.board.center()
+	back.focus = Vector3(c.x + 0.25, 1.15, c.z + 1.6)
+	Sfx.music("camp")
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = Hud.make_theme()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	var next: Dictionary = DB.stages[mini(Save.stage, DB.stages.size() - 1)]
+	var head := PanelContainer.new()
+	head.position = Vector2(14, 12)
+	var hv := VBoxContainer.new()
+	var t := Label.new()
+	t.text = "营地"
+	t.add_theme_font_size_override("font_size", 24)
+	t.add_theme_color_override("font_color", Hud.GOLD)
+	hv.add_child(t)
+	var nx := Label.new()
+	nx.text = "下一战：%s　%s" % [next.get("chapter", ""), next.get("title", "")]
+	nx.add_theme_font_size_override("font_size", 16)
+	hv.add_child(nx)
+	_gold = Label.new()
+	_gold.add_theme_font_size_override("font_size", 16)
+	_gold.add_theme_color_override("font_color", Color("f0d890"))
+	hv.add_child(_gold)
+	head.add_child(hv)
+	root.add_child(head)
+	# The party, down the left.
+	var lp := PanelContainer.new()
+	lp.position = Vector2(14, 124)
+	_left = VBoxContainer.new()
+	_left.add_theme_constant_override("separation", 6)
+	lp.add_child(_left)
+	root.add_child(lp)
+	# Details, down the right.
+	var rp := PanelContainer.new()
+	Hud.pin(rp, Control.PRESET_TOP_RIGHT, -14, 12)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(450, 590)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_right = VBoxContainer.new()
+	_right.add_theme_constant_override("separation", 8)
+	_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(_right)
+	rp.add_child(sc)
+	root.add_child(rp)
+	var go := Hud.button("出　征  ▶", 220)
+	go.add_theme_font_size_override("font_size", 24)
+	Hud.pin(go, Control.PRESET_BOTTOM_RIGHT, -14, -14)
+	go.pressed.connect(func() -> void: leave.emit("battle"))
+	root.add_child(go)
+	var quit := Hud.button("存档并回标题", 180)
+	Hud.pin(quit, Control.PRESET_BOTTOM_LEFT, 14, -14)
+	quit.pressed.connect(func() -> void: leave.emit("title"))
+	root.add_child(quit)
+	_who = str(Save.order[0])
+	_refresh()
+
+func _unit(id: String) -> Unit:
+	return Rules.unit_from_hero(Save.party[id])
+
+static func item_text(id: String) -> String:
+	var it: Dictionary = DB.items.get(id, {})
+	var parts := []
+	for k in ["atk", "def", "mag", "spd", "hp"]:
+		if it.has(k):
+			parts.append("%s+%d" % [Rules.STAT_NAME[k].left(1) if k != "hp" else "生命", int(it[k])])
+	if it.get("holy", false):
+		parts.append("克制灰烬")
+	if it.get("immune", false):
+		parts.append("免疫异常")
+	if it.get("heavy", false):
+		parts.append("重甲")
+	if it.has("desc"):
+		parts.append(str(it["desc"]))
+	return "　".join(parts)
+
+func _label(text: String, size := 17, col := Hud.INK) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(430, 0)
+	return l
+
+func _row(text: String, sub: String, button: String, on: bool, fn: Callable) -> void:
+	var h := HBoxContainer.new()
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	var a := _label(text, 18)
+	a.custom_minimum_size = Vector2(300, 0)
+	v.add_child(a)
+	if sub != "":
+		var b := _label(sub, 14, Hud.DIM)
+		b.custom_minimum_size = Vector2(300, 0)
+		v.add_child(b)
+	h.add_child(v)
+	var btn := Hud.button(button, 96)
+	btn.disabled = not on
+	btn.pressed.connect(fn)
+	h.add_child(btn)
+	_right.add_child(h)
+
+func _refresh() -> void:
+	_gold.text = "银币 %d" % Save.gold
+	var next: Dictionary = DB.stages[mini(Save.stage, DB.stages.size() - 1)]
+	var cap := int(next.get("max", 6))
+	for c in _left.get_children():
+		c.queue_free()
+	for i in Save.order.size():
+		var id := str(Save.order[i])
+		var u := _unit(id)
+		var b := Hud.button("%s%s　%s Lv%d" % ["▶ " if id == _who else "", u.name, Rules.class_title(u), u.lv], 250)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if i >= cap:
+			b.add_theme_color_override("font_color", Hud.DIM)
+			b.text += "（留守）"
+		b.pressed.connect(func() -> void:
+			_who = id
+			_slot = ""
+			_tab = "hero"
+			_refresh())
+		_left.add_child(b)
+	if Save.order.size() > cap:
+		_left.add_child(_label("前 %d 人出战" % cap, 14, Hud.DIM))
+	for c in _right.get_children():
+		c.queue_free()
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	for t in [["hero", "角色"], ["shop", "商人"], ["bag", "行囊"]]:
+		var b := Hud.button(t[1], 134)
+		if _tab == t[0]:
+			b.add_theme_color_override("font_color", Hud.GOLD)
+		var key: String = t[0]
+		b.pressed.connect(func() -> void:
+			_tab = key
+			_slot = ""
+			_refresh())
+		tabs.add_child(b)
+	_right.add_child(tabs)
+	match _tab:
+		"hero":
+			_hero_tab()
+		"shop":
+			_shop_tab()
+		"bag":
+			_bag_tab()
+	_figure()
+
+func _figure() -> void:
+	var u := _unit(_who)
+	var key := "%s/%d/%s/%s" % [_who, u.tier, u.path, Rules.weapon_kind(u)]
+	if key == _shown:
+		return
+	_shown = key
+	back.clear_figures()
+	var h: Dictionary = DB.heroes[_who]
+	back.add_figure(Looks.build(u.cls, u.tier, u.path if u.path != "" else "a", "player", h.get("look", {}), Rules.weapon_kind(u)), Vector2(back.focus.x - 0.25, back.focus.z), 0.25)
+
+func _hero_tab() -> void:
+	var rec: Dictionary = Save.party[_who]
+	var u := _unit(_who)
+	var h: Dictionary = DB.heroes[_who]
+	_right.add_child(_label("%s　%s　Lv %d" % [u.name, Rules.class_title(u), u.lv], 24, Hud.GOLD))
+	_right.add_child(_label(str(h.get("bio", "")), 15, Hud.DIM))
+	_right.add_child(_label("生命 %d　魔力 %d　经验 %d/100\n攻击 %d　防御 %d　法力 %d　敏捷 %d　移动 %d" % [u.mhp, u.mmp, u.exp, Rules.atk_of(u), Rules.def_of(u), Rules.mag_of(u), Rules.spd_of(u), Rules.mov_of(u)], 18))
+	if _slot == "":
+		for s in ["weapon", "armor", "acc"]:
+			var cur := str(rec.get(s, ""))
+			var slot: String = s
+			_row("%s　%s" % [SLOT[s], DB.items[cur]["name"] if cur != "" else "——"], item_text(cur), "更换", true, func() -> void:
+				_slot = slot
+				_refresh())
+		var sk := []
+		for s in Rules.skills_of(u):
+			sk.append("%s（MP %d）" % [DB.skills[s]["name"], int(DB.skills[s]["mp"])])
+		_right.add_child(_label("技能　" + ("　".join(sk) if not sk.is_empty() else "尚未习得"), 16))
+		var i := Save.order.find(_who)
+		if i > 1:
+			var up := Hud.button("排到前面（出战顺序）", 240)
+			up.pressed.connect(func() -> void:
+				Save.order.remove_at(i)
+				Save.order.insert(i - 1, _who)
+				_refresh())
+			_right.add_child(up)
+	else:
+		_right.add_child(_label("更换%s" % SLOT[_slot], 18, Hud.GOLD))
+		var cur := str(rec.get(_slot, ""))
+		var any := false
+		for id in Save.bag:
+			var it: Dictionary = DB.items.get(id, {})
+			if it.get("type", "") != SLOT_TYPE[_slot] or not Rules.can_equip(u, id):
+				continue
+			any = true
+			var item: String = id
+			_row("%s　×%d" % [it["name"], int(Save.bag[id])], item_text(id), "装备", true, func() -> void:
+				Save.take(item)
+				if cur != "":
+					Save.give(cur)
+				rec[_slot] = item
+				_slot = ""
+				Sfx.play("coin", 1.2)
+				_refresh())
+		if not any:
+			_right.add_child(_label("行囊里没有能用的。去商人那里看看。", 16, Hud.DIM))
+		if cur != "" and _slot != "weapon":
+			_row("卸下 %s" % DB.items[cur]["name"], "", "卸下", true, func() -> void:
+				Save.give(cur)
+				rec[_slot] = ""
+				_slot = ""
+				_refresh())
+		var back_b := Hud.button("返回", 120)
+		back_b.pressed.connect(func() -> void:
+			_slot = ""
+			_refresh())
+		_right.add_child(back_b)
+
+func _shop_tab() -> void:
+	_right.add_child(_label("随军商人　　银币 %d" % Save.gold, 20, Hud.GOLD))
+	var u := _unit(_who)
+	if Save.shop.is_empty():
+		_right.add_child(_label("今天没有货。", 16, Hud.DIM))
+	for id in Save.shop:
+		if not DB.items.has(id):
+			continue
+		var it: Dictionary = DB.items[id]
+		var price := int(it.get("price", 0))
+		var item: String = id
+		var who := ""
+		if it["type"] != "use":
+			who = "　[%s%s]" % [u.name, "可用" if Rules.can_equip(u, id) else "不可用"]
+		_row("%s　%d 银币" % [it["name"], price], item_text(id) + who, "购买", Save.gold >= price, func() -> void:
+			Save.gold -= price
+			Save.give(item)
+			Sfx.play("coin")
+			_refresh())
+
+func _bag_tab() -> void:
+	_right.add_child(_label("行囊", 20, Hud.GOLD))
+	if Save.bag.is_empty():
+		_right.add_child(_label("空空如也。", 16, Hud.DIM))
+	for id in Save.bag.keys():
+		if not DB.items.has(id):
+			continue
+		var it: Dictionary = DB.items[id]
+		var price := int(it.get("price", 0)) / 2
+		var item: String = id
+		_row("%s　×%d" % [it["name"], int(Save.bag[id])], item_text(id), "卖 %d" % price, price > 0, func() -> void:
+			Save.take(item)
+			Save.gold += price
+			Sfx.play("coin", 0.9)
+			_refresh())
+
+## For the self-playing test: everyone buys and wears the best they can afford.
+func auto_shop() -> void:
+	for id in Save.order:
+		var rec: Dictionary = Save.party[id]
+		var u := _unit(id)
+		for slot in ["weapon", "armor"]:
+			var best := ""
+			var key := "atk" if slot == "weapon" else "def"
+			var have := int(DB.items.get(rec.get(slot, ""), {}).get(key, 0)) + int(DB.items.get(rec.get(slot, ""), {}).get("mag", 0))
+			for it in Save.shop:
+				var d: Dictionary = DB.items.get(it, {})
+				if d.get("type", "") == slot and Rules.can_equip(u, it) and int(d.get("price", 0)) <= Save.gold and int(d.get(key, 0)) + int(d.get("mag", 0)) > have:
+					best = it
+					have = int(d.get(key, 0)) + int(d.get("mag", 0))
+			if best != "":
+				Save.gold -= int(DB.items[best]["price"])
+				rec[slot] = best
+	while Save.gold >= 120 and int(Save.bag.get("potion", 0)) < 4 and Save.shop.has("potion"):
+		Save.gold -= 120
+		Save.give("potion")
+	_refresh()

@@ -15,6 +15,7 @@ var cam: TacCam
 var hud: Hud
 var auto := false       # the AI plays the heroes too, and nothing waits (tests)
 var salt := 0
+var no_story := false
 var turn := 1
 var state := "busy"     # idle | move | menu | list | target | confirm | busy
 var result := ""
@@ -49,10 +50,11 @@ func start(stage_def: Dictionary, auto_play := false) -> void:
 	cam = TacCam.new()
 	cam.bounds = Rect2(0, 0, f.w * Board.TILE, f.h * Board.TILE)
 	add_child(cam)
-	_home_dist = clampf(f.h * 2.1, 20.0, 30.0)
+	_home_dist = clampf(f.h * 1.7, 19.0, 26.0)
 	cam.look(board.center(), _home_dist, true)
 	hud = Hud.new()
 	hud.quiet = auto
+	hud.no_story = no_story
 	add_child(hud)
 	hud.set_stage("%s　%s" % [stage.get("chapter", ""), stage.get("title", "")], str(stage.get("objective", "")))
 	hud.set_turn(1)
@@ -752,7 +754,8 @@ func _fringe(u: Unit, stops: Array) -> Array:
 	var out := {}
 	for c in stops:
 		for n in f.cells_in_range(c, r.x, r.y):
-			if not seen.has(n) and f.cost(u, n) < 99:
+			var o := f.unit_at(n)
+			if not seen.has(n) and f.cost(u, n) < 99 and (o == null or Field.hostile(u, o)):
 				out[n] = true
 	return out.keys()
 

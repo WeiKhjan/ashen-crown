@@ -37,19 +37,21 @@ const IMPACT := {
 }
 
 # Q版 proportions, as sizes relative to the original body.
-const HEAD := 2.3
+const HEAD := 2.35
 const NECK := 0.5
-const TORSO := 0.84
-const LEG := 0.49
+const TORSO := 0.9
+const LEG := 0.45
 const ARM := 0.68
 const HAND := 1.35
 const FOOT := 0.92
-const SHOULDER := 1.22
+const SHOULDER := 1.2
 ## The whole figure, so one stands about 1.35 m on a 2 m tile.
 const SIZE := 0.92
 ## How far the thickened soles lift the hips.
-const LIFT := {false: 0.0, true: 0.0}
+const LIFT := {false: 0.092, true: 0.09}
 
+## Weapons are drawn stout so they read from the battle camera.
+const HEFT := 1.15
 const PALM_R := Vector3(-0.033, 0.084, 0.004)
 const PALM_L := Vector3(0.033, 0.084, 0.004)
 const HOLD_BASIS := Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT)
@@ -82,7 +84,7 @@ static func create(look: Dictionary = {}) -> Node3D:
 	ap.add_animation_library("", library())
 	_dress(body, base, look)
 	_complexion(root, body, base, look)
-	if look.get("hair_style", "") in ["long", "buns"] and female and not look.get("helm", "") in ["great", "coif", "veil", "furcap", "barbute"]:
+	if look.get("hair_style", "") in ["long", "buns"] and female and not look.get("helm", "") in LIDS:
 		_wear_model(skel, base, "Hair_Long" if look["hair_style"] == "long" else "Hair_Buns", look.get("hair", HAIR))
 	if look.get("beard", false) and look.get("helm", "") != "great":
 		_wear_model(skel, base, "Hair_Beard", look.get("hair", HAIR))
@@ -216,6 +218,8 @@ static func mat(c: Color, kind := "cloth") -> StandardMaterial3D:
 	_mats[key] = m
 	return m
 
+## Helms that leave no room for the big modelled hair.
+const LIDS := ["great", "coif", "veil", "furcap", "barbute", "sallet", "nasal", "kettle"]
 const SKIN := Color("e2b496")
 const HAIR := Color("3a2a1c")
 
@@ -390,7 +394,7 @@ static func _base(skel: Skeleton3D, body: MeshInstance3D, female: bool) -> Dicti
 	region.resize(n)
 	var ease := PackedFloat32Array()
 	ease.resize(n)
-	var belly := 0.04 if female else 0.085
+	var belly := 0.05 if female else 0.1
 	for v in n:
 		var p := verts[v]
 		var best := 0
@@ -436,7 +440,7 @@ static func _base(skel: Skeleton3D, body: MeshInstance3D, female: bool) -> Dicti
 		if r == R_LEG and p.y < BOOT:
 			r = R_FOOT
 		region[v] = r
-		ease[v] = [0.0, 0.6, 0.45, 0.4, 0.0, 0.45, 0.6][r]
+		ease[v] = [0.0, 0.3, 0.25, 0.2, 0.0, 0.3, 0.9][r] if female else [0.0, 0.6, 0.45, 0.4, 0.0, 0.45, 0.9][r]
 	var weld := _weld(verts)
 	base["bare"] = fat.duplicate()
 	base["bare_n"] = _smooth_normals(fat, index, weld)
@@ -445,7 +449,7 @@ static func _base(skel: Skeleton3D, body: MeshInstance3D, female: bool) -> Dicti
 	for i in range(0, index.size(), 3):
 		if ease[index[i]] + ease[index[i + 1]] + ease[index[i + 2]] > 0.0:
 			soft.append_array([weld[index[i]], weld[index[i + 1]], weld[index[i + 2]]])
-	for pass_i in (4 if female else 8):
+	for pass_i in 9:
 		var sum := PackedVector3Array()
 		sum.resize(n)
 		var cnt := PackedInt32Array()
@@ -629,6 +633,18 @@ static func _lay_cloth(base: Dictionary) -> void:
 				t = t.slide(normal[v]).normalized()
 				tan.append_array([t.x, t.y, t.z, 1.0])
 			idx.append(dup[key])
+	var bones: PackedInt32Array = base["bones"]
+	var weights: PackedFloat32Array = base["weights"]
+	var gb := PackedInt32Array()
+	var gw := PackedFloat32Array()
+	var gn := PackedVector3Array()
+	for v in src:
+		gn.append(normal[v])
+		gb.append_array(bones.slice(v * 4, v * 4 + 4))
+		gw.append_array(weights.slice(v * 4, v * 4 + 4))
+	base["g_b"] = gb
+	base["g_w"] = gw
+	base["g_n"] = gn
 	base["g_src"] = src
 	base["g_uv"] = uv
 	base["g_tan"] = tan
@@ -723,7 +739,7 @@ static func _dye(c: Color, kind: String) -> Color:
 	if kind != "gold":
 		# Old vegetable dyes: greyer and a little darker than the swatch.
 		var l := c.get_luminance()
-		c = c.lerp(Color(l, l, l), 0.22).darkened(0.08)
+		c = c.lerp(Color(l, l, l), 0.18 + 0.22 * c.s).darkened(0.1)
 		if l > 0.7:
 			c = c.darkened(0.12)
 	return Color(c.r, c.g, c.b, KINDS.find(kind) / 10.0)
@@ -789,8 +805,6 @@ static func _shell(kit: Kit, base: Dictionary, look: Dictionary) -> void:
 	var fat: PackedVector3Array = base["fat"]
 	var normal: PackedVector3Array = base["fat_n"]
 	var region: PackedByteArray = base["region"]
-	var bones: PackedInt32Array = base["bones"]
-	var weights: PackedFloat32Array = base["weights"]
 	var src: PackedInt32Array = base["g_src"]
 	var idx: PackedInt32Array = base["g_idx"]
 	var dyes := PackedColorArray()
@@ -799,13 +813,13 @@ static func _shell(kit: Kit, base: Dictionary, look: Dictionary) -> void:
 	for r in 7:
 		var spec = look.get(REGION_KEY[r]) if r > 0 else null
 		dyes.append(_dye(spec[0], spec[1]) if spec != null else Color(0, 0, 0, 0))
-		puffs.append(PUFF[spec[1]] * TORSO / scale_of[r] * (0.35 if r == R_HAND else 1.0) if spec != null else -1.0)
+		puffs.append(PUFF[spec[1]] * TORSO / scale_of[r] * (0.35 if r == R_HAND else (1.5 if r == R_FOOT else 1.0)) if spec != null else -1.0)
 	var m := src.size()
 	kit.p.resize(m)
-	kit.n.resize(m)
 	kit.c.resize(m)
-	kit.b.resize(m * 4)
-	kit.w.resize(m * 4)
+	kit.n = (base["g_n"] as PackedVector3Array).duplicate()
+	kit.b = (base["g_b"] as PackedInt32Array).duplicate()
+	kit.w = (base["g_w"] as PackedFloat32Array).duplicate()
 	kit.uv = (base["g_uv"] as PackedVector2Array).duplicate()
 	kit.t = (base["g_tan"] as PackedFloat32Array).duplicate()
 	kit.uv2.resize(m)
@@ -814,11 +828,10 @@ static func _shell(kit: Kit, base: Dictionary, look: Dictionary) -> void:
 		var v := src[k]
 		var r := region[v]
 		kit.p[k] = fat[v] + normal[v] * maxf(puffs[r], 0.0)
-		kit.n[k] = normal[v]
 		kit.c[k] = dyes[r]
-		for j in 4:
-			kit.b[k * 4 + j] = bones[v * 4 + j]
-			kit.w[k * 4 + j] = weights[v * 4 + j]
+	if puffs.slice(1).count(-1.0) == 0:
+		kit.i = idx.duplicate()
+		return
 	for i in range(0, idx.size(), 3):
 		if puffs[region[src[idx[i]]]] >= 0.0 and puffs[region[src[idx[i + 1]]]] >= 0.0 and puffs[region[src[idx[i + 2]]]] >= 0.0:
 			kit.i.append_array([idx[i], idx[i + 1], idx[i + 2]])
@@ -939,8 +952,8 @@ static func _layers(kit: Kit, base: Dictionary, look: Dictionary) -> void:
 		var lay := PackedVector3Array()
 		for j in 37:
 			var a := lerpf(-PI, PI, j / 36.0)
-			var y := 1.24 + 0.2 * sin(-a) * (1.0 if absf(sin(a)) < 0.99 else 1.0)
-			var o := 0.04
+			var y := 1.275 + 0.175 * sin(-a)
+			var o := 0.05
 			hi.append(_around(base, y + 0.028, a, o - 0.012))
 			lay.append(_around(base, y, a, o))
 			lo.append(_around(base, y - 0.028, a, o - 0.012))
@@ -1232,7 +1245,8 @@ static func _headwear(kit: Kit, fur: Kit, base: Dictionary, look: Dictionary) ->
 			kit.sheet(_hat(base, [[1.33, 0.04], [1.08, 0.78], [0.7, 1.12], [0.2, 1.21]], -0.09, 0.09, 2), gilt, w)
 		"sallet":
 			kit.sheet(_hat(base, [[1.25, 0.0], [1.2, 0.32], [1.02, 0.75], [0.65, 1.06], [0.3, 1.16], [0.2, 1.2], [0.17, 1.17]]), steel, w, true)
-			kit.sheet(_hat(base, [[0.3, 1.16], [0.0, 1.2], [-0.35, 1.32], [-0.6, 1.55], [-0.63, 1.5]], 1.25, TAU - 1.25, 20), steel, w)
+			var tail := func(a: float, y: float) -> float: return maxf(0.0, -cos(a)) * 0.5 * pow(clampf((hr.y * 0.2 - y) / (hr.y * 0.9), 0.0, 1.0), 1.5)
+			kit.sheet(_hat(base, [[0.3, 1.16], [0.0, 1.2], [-0.3, 1.2], [-0.62, 1.2], [-0.66, 1.17]], 1.15, TAU - 1.15, 22, tail), steel, w)
 			kit.sheet(_hat(base, [[0.33, 1.155], [0.31, 1.2], [0.2, 1.21], [0.18, 1.17]]), gilt, w, true)
 		"great":
 			kit.sheet(_hat(base, [[1.24, 0.0], [1.2, 0.72], [1.1, 0.98], [0.55, 1.16], [0.0, 1.22], [-0.7, 1.2], [-1.25, 1.12], [-1.45, 1.16]]), steel, w, true)
@@ -1255,11 +1269,10 @@ static func _headwear(kit: Kit, fur: Kit, base: Dictionary, look: Dictionary) ->
 			var fat := {"coif": 1.13, "hood": 1.24, "veil": 1.18}[helm] as float
 			var peak := 0.16 if helm == "hood" else 0.0
 			# Closed over the crown, then open at the face: the edge follows an arch.
-			kit.sheet(_hat(base, [[top, 0.0, -0.05], [top - 0.03, 0.35, -0.05], [top - 0.2, 0.78, 0.0], [0.66, fat * 0.93, peak * 0.5]]), stuff, w, true)
-			var low := [[0.66, fat * 0.93, peak * 0.5], [0.3, fat, peak * 0.6], [-0.2, fat * 1.02, peak * 0.4], [-0.7, fat * 1.0, 0.0], [-1.1, fat * 0.98, 0.0], [-1.45, fat * 1.12, 0.0]]
+			var low := [[top, 0.0, -0.05], [top - 0.02, 0.35, -0.05], [lerpf(top, 0.7, 0.45), 0.8 * fat / 1.13, 0.0], [0.7, fat * 0.94, peak * 0.5], [0.3, fat, peak * 0.6], [-0.2, fat * 1.03, peak * 0.4], [-0.7, fat * 1.02, 0.0], [-1.1, fat * 0.98, 0.0], [-1.45, fat * 1.12, 0.0]]
 			if helm == "veil":
 				low.append([-2.1, fat * 1.4, 0.0])
-			var face := [0.0, 0.42, 0.62, 0.62, 0.5, 0.35, 0.5]
+			var face := [0.0, 0.0, 0.0, 0.0, 0.62, 0.84, 0.76, 0.5, 0.36, 0.5]
 			var g := []
 			var rim_a := PackedVector3Array()
 			for i in low.size():
@@ -1270,9 +1283,9 @@ static func _headwear(kit: Kit, fur: Kit, base: Dictionary, look: Dictionary) ->
 			var arch := []
 			for lift in [[1.0, 0.0], [1.05, 0.02], [1.04, -0.05], [0.96, -0.06]]:
 				var line := PackedVector3Array()
-				for i in range(low.size() - 1, -1, -1):
+				for i in range(low.size() - 1, 2, -1):
 					line.append_array(_hat(base, [[low[i][0], low[i][1] * lift[0], low[i][2] + lift[1]]], face[i] - (0.0 if lift[1] >= 0.0 else 0.09), face[i], 1)[0].slice(0, 1))
-				for i in range(1, low.size()):
+				for i in range(4, low.size()):
 					line.append_array(_hat(base, [[low[i][0], low[i][1] * lift[0], low[i][2] + lift[1]]], -face[i] + (0.0 if lift[1] >= 0.0 else 0.09), -face[i], 1)[0].slice(0, 1))
 				arch.append(line)
 			kit.sheet(arch, _dye(col.darkened(0.2), "mail" if helm == "coif" else "wool"), ws, false, true)
@@ -1311,8 +1324,8 @@ static func _headwear(kit: Kit, fur: Kit, base: Dictionary, look: Dictionary) ->
 			var line := PackedVector3Array()
 			for j in 13:
 				var t := j / 12.0
-				var ang := lerpf(1.35, -1.0, t)
-				var r := lerpf(1.0, 1.0 + 0.6 * sin(minf(t * 1.25, 1.0) * PI * 0.8 + 0.35), [1.0, 0.6, 0.0][k])
+				var ang := lerpf(0.95, 3.6, t)
+				var r := lerpf(1.0, 1.0 + 0.42 * sin(pow(t, 0.8) * PI * 0.85 + 0.2), [1.0, 0.6, 0.0][k])
 				line.append(hc + Vector3(0, hr.y * 1.2 * sin(ang) * r, hr.z * 1.12 * cos(ang) * r) + Vector3(0, 0, -hr.z * 0.05))
 			a.append(line)
 		for x in [-1.0, 1.0]:
@@ -1335,8 +1348,12 @@ static func _hair(fur: Kit, base: Dictionary, look: Dictionary) -> void:
 	var female: bool = base["female"]
 	var style: String = look.get("hair_style", "long" if female else "short")
 	var helm: String = look.get("helm", "")
-	if style == "bald" or helm in ["great", "coif", "veil", "furcap", "nasal"] or (female and style in ["long", "buns"]):
+	if style == "bald" or helm in ["great", "coif", "veil", "furcap", "nasal", "barbute", "sallet", "hood"]:
 		return
+	if female and style in ["long", "buns"]:
+		if helm != "kettle":
+			return
+		style = "bob"
 	var dye: Color = look.get("hair", HAIR)
 	var hc: Vector3 = base["hc"]
 	var hr: Vector3 = base["hr"]
@@ -1463,7 +1480,7 @@ static func _on_bone(skel: Skeleton3D, bone: String, nm: String) -> BoneAttachme
 	skel.add_child(at)
 	return at
 
-const SHIELD_UP := Vector3(-0.3, 0, 1)
+const SHIELD_UP := Vector3(-0.9, 0, 0.8)
 
 static func _lathe(rows: Array, seg := 18, flat := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -1531,12 +1548,20 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 		"axe":
 			part.call(rod.call(0.02, 0.85), wood, Vector3(0, 0.26, 0))
 			part.call(_axe_head(), steel, Vector3(0, 0.6, 0))
+		"halberd":
+			part.call(rod.call(0.022, 1.65), wood, Vector3(0, 0.32, 0))
+			part.call(_axe_head(), steel, Vector3(0, 0.98, 0))
+			part.call(blade.call(0.16, 0.035), steel, Vector3(-0.02, 0.98, 0), Vector3(0, 0, PI * 0.5 + 0.25))
+			part.call(blade.call(0.3, 0.035), steel, Vector3(0, 1.12, 0), Vector3(0, PI * 0.25, 0))
+			part.call(rod.call(0.032, 0.14), gold, Vector3(0, 0.98, 0))
 		"lance", "spear":
 			var l2 := 1.75 if kind == "lance" else 1.5
 			part.call(rod.call(0.018, l2), wood, Vector3(0, l2 * 0.5 - 0.5, 0))
 			part.call(blade.call(0.3, 0.045), steel, Vector3(0, l2 - 0.5, 0), Vector3(0, PI * 0.25, 0))
-			if kind == "lance":
-				part.call(box.call(Vector3(0.22, 0.14, 0.008)), mat(look.get("cape", Color("b23a3a")), "cloth"), Vector3(0.12, l2 - 0.62, 0))
+			if kind == "lance" and look.has("cape"):
+				var flag := _dye(look["cape"], "cloth")
+				flag.a = 1.0
+				part.call(_pennant(), mat(flag, "cloth"), Vector3(0.018, l2 - 0.6, 0))
 		"staff":
 			part.call(rod.call(0.018, 1.25), wood, Vector3(0, 0.3, 0))
 			var orb := SphereMesh.new()
@@ -1554,7 +1579,32 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 			part.call(ball, steel, Vector3(0, 0.52, 0))
 		"bow":
 			n.add_child(_bow())
+		"crossbow":
+			n.add_child(_bow(0.27, 0.2, 0.03, 0.026))
+			# Stock and stirrup lie along X; +Z is up when it is levelled.
+			part.call(box.call(Vector3(0.62, 0.05, 0.055)), wood, Vector3(-0.06, 0, 0.03))
+			part.call(box.call(Vector3(0.16, 0.055, 0.10)), wood, Vector3(-0.36, 0, 0.015))
+			part.call(box.call(Vector3(0.10, 0.075, 0.03)), steel, Vector3(0.20, 0, 0.03))
+			part.call(box.call(Vector3(0.07, 0.03, 0.03)), gold, Vector3(-0.13, 0, 0.065))
 	return n
+
+static func _pennant() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face in 2:
+		st.set_smooth_group(face)
+		for i in 5:
+			var q := []
+			for k in [[i, 1.0], [i + 1, 1.0], [i + 1, -1.0], [i, -1.0]]:
+				var t: float = k[0] / 5.0
+				q.append(Vector3(t * 0.3, k[1] * 0.075 * (1.0 - t) - 0.05 * t * t, 0.015 * sin(t * 7.0)))
+			for k in ([0, 1, 2, 0, 2, 3] if face == 0 else [0, 2, 1, 0, 3, 2]):
+				st.set_uv(Vector2(q[k].x, q[k].y))
+				st.add_vertex(q[k])
+	st.generate_normals()
+	st.generate_tangents()
+	st.index()
+	return st.commit()
 
 ## A bearded blade: a thick eye at the haft, drawn out to a curved bright edge.
 static func _axe_head() -> ArrayMesh:
@@ -1586,19 +1636,24 @@ static func _axe_head() -> ArrayMesh:
 	st.index()
 	return st.commit()
 
-const BOW_HALF := 0.5
+const BOW_HALF := 0.48
 const BOW_BACK := -0.15
-const BOW_DRAW := 0.36
+const BOW_DRAW := 0.24
 
-static func _bow() -> MeshInstance3D:
+## A stave along Y with its string on the -X side. Crossbows are short and sit forward on the stock.
+static func _bow(half := BOW_HALF, forward := 0.0, up := 0.0, thick := 0.021) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var seg := 14
-	var ring := 6
+	var seg := 16
+	var ring := 7
+	var cross := half < 0.4
+	var back := -0.1 if cross else BOW_BACK
 	var pts := []
 	for i in seg + 1:
 		var t := float(i) / seg * 2.0 - 1.0
-		pts.append([Vector3(BOW_BACK * t * t, t * BOW_HALF, 0), 0.02 * (1.0 - 0.55 * absf(t))])
+		# The tips curl forward again on a hunting bow.
+		var x := back * t * t if cross else back * (1.25 * t * t - 0.25 * pow(absf(t), 5.0))
+		pts.append([Vector3(forward + x, t * half, up), thick * (1.0 - 0.5 * absf(t)) * (1.35 if absf(t) < 0.14 and not cross else 1.0)])
 	for i in seg:
 		for j in ring:
 			var q := []
@@ -1606,7 +1661,7 @@ static func _bow() -> MeshInstance3D:
 				var a := TAU * float(k[1]) / ring
 				var c: Vector3 = pts[k[0]][0]
 				var rr: float = pts[k[0]][1]
-				q.append(c + Vector3(cos(a) * rr, 0, sin(a) * rr))
+				q.append(c + Vector3(cos(a) * rr * 0.75, 0, sin(a) * rr))
 			for tri in [[0, 1, 2], [0, 2, 3]]:
 				for k in tri:
 					st.set_uv(Vector2.ZERO)
@@ -1616,7 +1671,9 @@ static func _bow() -> MeshInstance3D:
 	var bow := MeshInstance3D.new()
 	bow.name = "Bow"
 	bow.mesh = st.commit()
-	bow.material_override = mat(Color("7a5230"), "wood")
+	bow.material_override = mat(Color("7d838b"), "plate") if cross else mat(Color("6b4526"), "wood")
+	bow.set_meta("tip", Vector3(forward + back, half, up))
+	bow.set_meta("bolt", cross)
 	for nm in ["StrA", "StrB", "Arrow"]:
 		var p := MeshInstance3D.new()
 		p.name = nm
@@ -1624,16 +1681,30 @@ static func _bow() -> MeshInstance3D:
 		c.radial_segments = 5
 		c.rings = 1
 		if nm == "Arrow":
-			c.top_radius = 0.008
-			c.bottom_radius = 0.008
-			c.height = 0.62
-			p.material_override = mat(Color("d8c9a0"), "wood")
+			c.top_radius = 0.009
+			c.bottom_radius = 0.009
+			c.height = 0.3 if cross else 0.56
+			p.material_override = mat(Color("c9b88e"), "wood")
 			p.visible = false
+			var tip := MeshInstance3D.new()
+			tip.mesh = _lathe([[0.0, 0.02, 0.4], [0.07, 0.0, 0.4]], 4, true)
+			tip.material_override = mat(Color("cfd6de"), "plate")
+			tip.position.y = c.height * 0.5
+			p.add_child(tip)
+			for a in 3:
+				var vane := MeshInstance3D.new()
+				var vm := BoxMesh.new()
+				vm.size = Vector3(0.05, 0.09, 0.003)
+				vane.mesh = vm
+				vane.material_override = mat(Color("d8d2c4"), "cloth")
+				vane.position.y = -c.height * 0.5 + 0.06
+				vane.rotation.y = TAU * a / 3.0
+				p.add_child(vane)
 		else:
-			c.top_radius = 0.003
-			c.bottom_radius = 0.003
+			c.top_radius = 0.0035
+			c.bottom_radius = 0.0035
 			c.height = 1.0
-			p.material_override = mat(Color("e8e2d0"), "cloth")
+			p.material_override = mat(Color("d8d0ba"), "cloth")
 		p.mesh = c
 		bow.add_child(p)
 	string(bow, 0.0)
@@ -1641,28 +1712,28 @@ static func _bow() -> MeshInstance3D:
 
 ## Bend the string to its nock `pull` (0..1) of the way back, and show the arrow on it.
 static func string(bow: MeshInstance3D, pull: float) -> void:
-	var nock := Vector3(BOW_BACK - BOW_DRAW * pull, 0, 0)
+	var tip: Vector3 = bow.get_meta("tip")
+	var bolt: bool = bow.get_meta("bolt")
+	var nock := Vector3(tip.x - (0.12 if bolt else BOW_DRAW) * pull, 0, tip.z + (0.03 if bolt else 0.0))
 	for side in 2:
 		var part := bow.get_child(side) as MeshInstance3D
-		var tip := Vector3(BOW_BACK, BOW_HALF * (1 - side * 2), 0)
-		var run := nock - tip
-		var mid := (nock + tip) * 0.5
+		var end := Vector3(tip.x, tip.y * (1 - side * 2), tip.z)
+		var run := nock - end
 		var y := run.normalized()
 		var x := y.cross(Vector3.BACK).normalized()
-		part.transform = Transform3D(Basis(x, y * run.length(), x.cross(y)), mid)
+		part.transform = Transform3D(Basis(x, y * run.length(), x.cross(y)), (nock + end) * 0.5)
 	var arrow := bow.get_child(2) as MeshInstance3D
 	arrow.visible = pull > 0.03
-	arrow.transform = Transform3D(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK), nock + Vector3(0.31, 0, 0))
+	arrow.transform = Transform3D(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK), nock + Vector3(0.15 if bolt else 0.28, 0, 0))
 
 static func hold(skel: Skeleton3D, kind: String, look: Dictionary = {}) -> void:
-	var left := kind == "bow"
+	var left := kind in ["bow", "crossbow"]
 	var at := _on_bone(skel, "hand_l" if left else "hand_r", "WepL" if left else "WepR")
 	var w := weapon(kind, look)
 	at.add_child(w)
-	var palm := PALM_L if left else PALM_R
-	w.transform = Transform3D(HOLD_BASIS, palm)
+	w.transform = Transform3D(HOLD_BASIS, PALM_L if left else PALM_R)
 	# The hand is drawn larger; keep the weapon its true size.
-	w.scale = Vector3.ONE / HAND
+	w.scale = Vector3.ONE / HAND * (1.0 if left else HEFT)
 	if left:
 		var pose := BowPose.new()
 		pose.name = "BowPose"

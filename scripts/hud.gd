@@ -17,6 +17,7 @@ const PANEL := Color(0.085, 0.075, 0.07, 0.93)
 const EDGE := Color("8f7444")
 
 var quiet := false   # tests: nothing waits for a click
+var no_story := false
 var root: Control
 var _top: Label
 var _goal: Label
@@ -39,6 +40,7 @@ var _duel: PanelContainer
 var _duel_text: RichTextLabel
 var _end: Button
 var _tip: Label
+var _head: Control
 var _faces := {}
 var _duel_pair: Array = []
 
@@ -70,6 +72,16 @@ static func make_theme() -> Theme:
 	t.set_constant("outline_size", "Label", 0)
 	return t
 
+## Fix a control to a corner or edge of its parent; it grows away from that point.
+static func pin(c: Control, preset: int, x: float, y: float) -> void:
+	c.set_anchors_preset(preset)
+	c.offset_left = x
+	c.offset_right = x
+	c.offset_top = y
+	c.offset_bottom = y
+	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN if c.anchor_left > 0.9 else (Control.GROW_DIRECTION_BOTH if c.anchor_left > 0.4 else Control.GROW_DIRECTION_END)
+	c.grow_vertical = Control.GROW_DIRECTION_BEGIN if c.anchor_top > 0.9 else (Control.GROW_DIRECTION_BOTH if c.anchor_top > 0.4 else Control.GROW_DIRECTION_END)
+
 static func button(text: String, min_w := 150.0) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -97,6 +109,7 @@ func _ready() -> void:
 	add_child(root)
 	# Stage title and goal.
 	var head := PanelContainer.new()
+	_head = head
 	head.position = Vector2(14, 12)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hv := VBoxContainer.new()
@@ -114,8 +127,7 @@ func _ready() -> void:
 	head.add_child(hv)
 	root.add_child(head)
 	_end = button("结束回合", 130)
-	_end.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_end.position = Vector2(-146, 14)
+	pin(_end, Control.PRESET_TOP_RIGHT, -16, 14)
 	_end.pressed.connect(func() -> void: end_turn.emit())
 	_end.visible = false
 	root.add_child(_end)
@@ -125,7 +137,7 @@ func _ready() -> void:
 	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_card.position = Vector2(14, -14)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card_text = rich(Vector2(300, 0))
+	_card_text = rich(Vector2(360, 0))
 	_card.add_child(_card_text)
 	_card.visible = false
 	root.add_child(_card)
@@ -169,11 +181,12 @@ func _ready() -> void:
 	root.add_child(_fore)
 	# Combat strip.
 	_duel = PanelContainer.new()
-	_duel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_duel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_duel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_duel.position = Vector2(0, 12)
+	_duel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_duel.position = Vector2(0, -40)
 	_duel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_duel_text = rich(Vector2(520, 0))
+	_duel_text = rich(Vector2(700, 0))
 	_duel.add_child(_duel_text)
 	_duel.visible = false
 	root.add_child(_duel)
@@ -202,10 +215,11 @@ func _ready() -> void:
 	_toast.modulate.a = 0.0
 	root.add_child(_toast)
 	_tip = Label.new()
-	_tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_tip.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_tip.position = Vector2(0, -8)
+	_tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_tip.offset_top = -34
+	_tip.offset_bottom = -8
+	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip.add_theme_font_size_override("font_size", 15)
 	_tip.add_theme_color_override("font_color", DIM)
 	_tip.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -214,6 +228,10 @@ func _ready() -> void:
 	_build_dialog()
 
 # ---------------------------------------------------------------- simple pieces
+## For screens that are not a battle: no stage panel.
+func bare() -> void:
+	_head.visible = false
+
 func set_stage(title: String, goal: String) -> void:
 	_top.text = title
 	_goal.text = "目标：" + goal
@@ -236,7 +254,7 @@ func toast(s: String) -> void:
 	tw.tween_interval(1.3)
 	tw.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
-static func bar(v: int, m: int, col: String, width := 16) -> String:
+static func bar(v: int, m: int, col: String, width := 12) -> String:
 	var n := clampi(int(round(float(v) / maxf(m, 1) * width)), 0, width)
 	if v > 0 and n == 0:
 		n = 1
@@ -400,8 +418,7 @@ func _build_dialog() -> void:
 	panel.add_child(h)
 	_dlg.add_child(panel)
 	var skip := button("跳过 ▶▶", 110)
-	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	skip.position = Vector2(-130, 14)
+	pin(skip, Control.PRESET_TOP_RIGHT, -16, 14)
 	skip.pressed.connect(func() -> void:
 		_skip = true
 		_next.emit())
@@ -464,7 +481,7 @@ func _drop_faces() -> void:
 
 ## Lines are [speaker, text, portrait?]. Returns when the last one is dismissed.
 func dialog(lines: Array) -> void:
-	if quiet or lines.is_empty():
+	if quiet or no_story or lines.is_empty():
 		return
 	_skip = false
 	_dlg.visible = true

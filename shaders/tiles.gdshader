@@ -6,8 +6,8 @@ uniform float pulse = 0.12;
 
 void fragment() {
 	vec2 e = abs(UV - 0.5) * 2.0;
-	float rim = smoothstep(0.78, 0.98, max(e.x, e.y));
+	float rim = smoothstep(0.84, 0.97, max(e.x, e.y));
 	float beat = 1.0 + pulse * sin(TIME * 3.2);
 	ALBEDO = tint.rgb * (1.0 + rim * 0.9) * beat;
-	ALPHA = tint.a * (0.55 + 0.6 * rim) * beat;
+	ALPHA = clamp(tint.a * (0.42 + 1.1 * rim) * beat, 0.0, 1.0);
 }

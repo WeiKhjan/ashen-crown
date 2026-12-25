@@ -13,11 +13,16 @@ void vertex() {
 	VERTEX.x += free * 0.035 * sin(phase * 0.7 + 1.3);
 }
 
+// The Compatibility renderer shades in sRGB, the others in linear light.
+vec3 ink(vec3 c) {
+	return OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2));
+}
+
 void fragment() {
-	vec3 dye = pow(COLOR.rgb, vec3(2.2));
+	vec3 dye = ink(COLOR.rgb);
 	float grime = texture(weave, UV * 2.0).r * 0.6 + texture(weave, UV * 7.0).g * 0.4;
 	float mud = smoothstep(0.8, 1.0, hang) * (0.25 + 0.5 * grime);
-	ALBEDO = mix(dye * (0.75 + 0.45 * grime), vec3(0.075, 0.055, 0.038), mud);
+	ALBEDO = mix(dye * (0.75 + 0.45 * grime), ink(vec3(0.31, 0.27, 0.225)), mud);
 	if (!FRONT_FACING) {
 		ALBEDO *= 0.5;
 	}

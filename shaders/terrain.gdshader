@@ -3,7 +3,7 @@ shader_type spatial;
 // and a faint grid marks the tiles inside the map (vertex alpha 1).
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 uniform sampler2D detail_n : hint_normal, repeat_enable, filter_linear_mipmap;
-uniform float grid = 0.3;
+uniform float grid = 0.42;
 uniform float tile = 2.0;
 varying vec3 wpos;
 

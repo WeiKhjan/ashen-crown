@@ -20,9 +20,27 @@ vec3 rows(vec2 p) {
 	return vec3(f * smoothstep(0.1, 0.45, r), smoothstep(0.32, 0.52, r));
 }
 
+float hash(vec2 p) {
+	p = fract(p * vec2(0.3183, 0.3671) + 0.1);
+	p *= 19.0;
+	return fract(p.x * p.y * (p.x + p.y));
+}
+
+float noise(vec2 x) {
+	vec2 i = floor(x);
+	vec2 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+// The Compatibility renderer shades in sRGB, the others in linear light.
+vec3 ink(vec3 c) {
+	return OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2));
+}
+
 void fragment() {
 	int kind = int(dye.a * 10.0 + 0.5);
-	vec3 base = pow(dye.rgb, vec3(2.2));
+	vec3 base = ink(dye.rgb);
 	vec3 blot = texture(weave, UV * 2.3).rgb;
 	float grime = blot.r * 0.6 + texture(weave, UV * 7.0).g * 0.4;
 	vec3 fine = texture(weave, UV * 22.0).rgb;
@@ -81,7 +99,8 @@ void fragment() {
 		spec = 0.5;
 	} else if (kind == 7) {
 		// Charred armour with embers alive in the cracks.
-		float crack = smoothstep(0.03, 0.0, abs(texture(weave, UV * 1.1).r - 0.5)) * smoothstep(0.5, 0.68, texture(weave, UV * 0.9 + 0.3).g);
+		vec2 e = UV * 26.0 + (blot.rg - 0.5) * 3.0;
+		float crack = smoothstep(0.055, 0.0, abs(noise(e) - 0.5)) * smoothstep(0.45, 0.75, noise(UV * 11.0 + 7.0));
 		float breathe = 0.65 + 0.35 * sin(TIME * 1.7 + high * 9.0);
 		slope = (blot.rg - 0.5) * 0.9 + (fine.rg - 0.5) * 0.4;
 		shade = 0.6 + 0.6 * grime;
@@ -91,7 +110,7 @@ void fragment() {
 	}
 	// Mud on the hems.
 	float mud = smoothstep(0.20, 0.0, high) * (0.35 + 0.5 * grime) * (kind == 7 ? 0.0 : 0.6);
-	ALBEDO = mix(base * shade, vec3(0.075, 0.055, 0.038), mud);
+	ALBEDO = mix(base * shade, ink(vec3(0.31, 0.27, 0.225)), mud);
 	ROUGHNESS = mix(rough, 0.95, mud);
 	METALLIC = metal * (1.0 - mud);
 	SPECULAR = spec;

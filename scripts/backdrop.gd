@@ -1,0 +1,59 @@
+class_name Backdrop
+extends Node3D
+## A little piece of the world behind the title, the camp and the story screens:
+## a patch of land in some mood, a few figures standing on it, and a slow camera.
+
+const MAPS := {
+	"title": ["FFGGGGGGGFFF", "FGGGHHGGGGFF", "GGGGGRRGGGGF", "GGVGGRGGGVGG", "GGGGRRGGGGGG", "GGGGRGGGGGGG", "FGGGRGGGGGFF"],
+	"camp": ["FFFGGGGFFF", "FGGGGGGGGF", "GGGGGGGGGG", "GGGGAGGGGG", "GGGGGGGGGG", "FGGGGGGGFF"],
+	"hall": ["XXXXXXXXX", "XCCCKCCCX", "XCYCKCYCX", "XCCCKCCCX", "XCYCKCYCX", "XCCCKCCCX"],
+}
+
+var board: Board
+var cam: Camera3D
+var figures: Array = []
+var focus := Vector3.ZERO
+var radius := 9.0
+var height := 3.2
+var sway := 0.12
+var _t := 0.0
+
+func setup(kind: String, mood: String) -> void:
+	var f := Field.new()
+	f.setup(MAPS[kind])
+	board = Board.new()
+	add_child(board)
+	board.build(f, mood)
+	cam = Camera3D.new()
+	cam.fov = 34.0
+	add_child(cam)
+	cam.current = true
+	focus = board.center() + Vector3(0, 1.0, 0)
+	_place()
+
+## Stand a figure at a world point (x, z), facing the camera. Returns it.
+func add_figure(look: Dictionary, at: Vector2, yaw := 0.0, clip := "Idle") -> Node3D:
+	var fig := Chibi.create(look)
+	fig.scale *= 1.2
+	fig.position = Vector3(at.x, board.height(at.x, at.y), at.y)
+	fig.rotation.y = yaw
+	add_child(fig)
+	var ap: AnimationPlayer = fig.find_child("AnimationPlayer", true, false)
+	if ap and ap.has_animation(clip):
+		ap.play(clip)
+		ap.seek(randf() * 1.5)
+	figures.append(fig)
+	return fig
+
+func clear_figures() -> void:
+	for fig in figures:
+		fig.queue_free()
+	figures = []
+
+func _place() -> void:
+	var a := sin(_t * 0.25) * sway
+	cam.look_at_from_position(focus + Vector3(sin(a) * radius, height, cos(a) * radius), focus)
+
+func _process(delta: float) -> void:
+	_t += delta
+	_place()

@@ -3,6 +3,7 @@ extends Node3D
 ## A unit's figure on the battlefield: the Q版 body, its ring and health bar, and
 ## the moves it makes (walk, strike, flinch, fall).
 
+const FIGURE := 1.42   # figures are drawn larger than life so they read from the tactical camera
 const TEAM_COLOR := {"player": Color("4a9aff"), "ally": Color("58d07a"), "enemy": Color("ff5046")}
 const ATTACKS := {
 	"sword": ["Sword_Regular_A", "Sword_Regular_B", "Sword_Light_C"], "mace": ["Sword_Regular_A", "Sword_Heavy_A"],
@@ -30,8 +31,8 @@ func setup(u: Unit, at: Vector3, fast := false) -> void:
 	position = at
 	_ring = MeshInstance3D.new()
 	var t := TorusMesh.new()
-	t.inner_radius = 0.56 if not u.boss else 0.72
-	t.outer_radius = 0.66 if not u.boss else 0.86
+	t.inner_radius = 0.68 if not u.boss else 0.8
+	t.outer_radius = 0.8 if not u.boss else 0.94
 	t.rings = 28
 	t.ring_segments = 6
 	_ring.mesh = t
@@ -45,7 +46,7 @@ func setup(u: Unit, at: Vector3, fast := false) -> void:
 	add_child(_ring)
 	_bar = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(1.0, 0.13)
+	q.size = Vector2(1.15, 0.14)
 	_bar.mesh = q
 	var bm := ShaderMaterial.new()
 	bm.shader = preload("res://shaders/bar.gdshader")
@@ -72,6 +73,7 @@ func rebuild() -> void:
 		model.queue_free()
 	var path := unit.path if unit.path != "" else "a"
 	model = Chibi.create(Looks.build(unit.cls, unit.tier, path, unit.team, unit.look, Rules.weapon_kind(unit)))
+	model.scale *= FIGURE
 	add_child(model)
 	ap = model.find_child("AnimationPlayer", true, false)
 	var tall := 1.62 * model.scale.y / Chibi.SIZE

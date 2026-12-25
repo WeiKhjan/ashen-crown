@@ -25,6 +25,11 @@ void vertex() {
 	thick = UV2.y;
 }
 
+// The Compatibility renderer shades in sRGB, the others in linear light.
+vec3 ink(vec3 c) {
+	return OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2));
+}
+
 void fragment() {
 	bool hair = rest.z > 5.0;
 	vec3 p = rest;
@@ -38,7 +43,7 @@ void fragment() {
 	if (layer > tall || thick < 0.03 + 0.25 * strand * (1.0 - thick)) {
 		discard;
 	}
-	vec3 dye = pow(COLOR.rgb, vec3(2.2));
+	vec3 dye = ink(COLOR.rgb);
 	float lit = mix(hair ? 0.5 : 0.28, 1.15, layer) * (0.7 + 0.5 * clump);
 	dye = mix(dye, vec3(dot(dye, vec3(0.3, 0.6, 0.1))), 0.2) * 0.8;
 	ALBEDO = dye * lit;

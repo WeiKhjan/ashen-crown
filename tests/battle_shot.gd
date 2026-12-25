@@ -1,0 +1,80 @@
+extends Node
+## Screenshots of a battle. tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --out=/dir
+##   --do=idle|select|attack|skill|dialog   --lv=n (extra hero levels)   --zoom=d
+
+var args := {"stage": "1", "out": "/tmp", "do": "idle", "lv": "0", "zoom": "0"}
+
+func _snap(nm: String) -> void:
+	await RenderingServer.frame_post_draw
+	var path := "%s/%s.png" % [args["out"], nm]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("SHOT ", path)
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		if kv.size() == 2:
+			args[kv[0]] = kv[1]
+	var n := int(args["stage"]) - 1
+	Save.new_game()
+	Sfx.mute = true
+	for i in n:
+		for id in DB.stages[i].get("join", []):
+			Save.add_hero(id)
+	for id in Save.party:
+		var u := Rules.unit_from_hero(Save.party[id])
+		var rng := RandomNumberGenerator.new()
+		for k in int(args["lv"]):
+			var res := Rules.level_up(u, rng)
+			if res["choose"]:
+				Rules.choose_path(u, "a", res)
+		Save.party[id] = Rules.hero_record(u)
+	var b := Battle.new()
+	b.no_story = args["do"] != "dialog"
+	add_child(b)
+	b.start(DB.stages[n])
+	var tag := "s%s_%s" % [args["stage"], args["do"]]
+	if args["do"] == "dialog":
+		await get_tree().create_timer(2.5).timeout
+		await _snap(tag)
+		get_tree().quit()
+		return
+	while b.state != "idle":
+		await get_tree().process_frame
+	if float(args["zoom"]) > 0.0:
+		b.cam.look(b.cam.target, float(args["zoom"]))
+	await get_tree().create_timer(1.0).timeout
+	var heroes := b.f.team("player")
+	var foes := b.f.team("enemy")
+	match args["do"]:
+		"idle":
+			await _snap(tag)
+		"select":
+			b._select(heroes[0])
+			b._point(heroes[0].cell() + Vector2i(2, 0))
+			await get_tree().create_timer(0.5).timeout
+			await _snap(tag)
+		"attack", "skill":
+			var a: Unit = heroes[0]
+			var d: Unit = foes[0]
+			# Stand the two side by side in the middle of the party's ground.
+			d.x = a.x + 1
+			d.y = a.y
+			(d.actor as Actor).position = b.board.stand_pos(d.cell())
+			b.state = "busy"
+			if args["do"] == "attack":
+				b._attack(a, d)
+			else:
+				var mage: Unit = heroes[0]
+				for h in heroes:
+					if Rules.type_of(h) == "mage":
+						mage = h
+				d.x = mage.x + 2
+				d.y = mage.y
+				(d.actor as Actor).position = b.board.stand_pos(d.cell())
+				var sk := Rules.skills_of(mage)
+				b._cast(mage, sk[-1] if not sk.is_empty() else "powerStrike", d.cell())
+			for i in 6:
+				await get_tree().create_timer(0.22).timeout
+				await _snap("%s_%d" % [tag, i])
+	get_tree().quit()

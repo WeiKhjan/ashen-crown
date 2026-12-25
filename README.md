@@ -1,0 +1,60 @@
+# 灰冠纪 · Ashen Crown
+
+An original 3D tactics RPG made entirely in Godot 4.6: Q版 (chibi) characters in a
+European medieval world, and every fight played out right on the map — no separate battle screen.
+
+- **Turn-based grid battles**: move, attack, skills, items, counterattacks, flanking and high ground,
+  terrain cover, weapon match-ups, status effects.
+- **On-map combat**: the camera pushes in and the figures swing, shoot, cast, flinch and fall where they stand.
+- **Eight heroes** who level up, promote through three ranks and choose between two career branches.
+- **Eight chapters** with dialogue, mid-battle events and reinforcements, four kinds of victory
+  (rout, defeat the leader, reach a point, hold out), a camp with equipment and a merchant, and two endings.
+- **Characters built in code**: one rigged body dressed in layered cloth, mail, plate and fur
+  per class, rank and side, so a promotion changes how a hero looks.
+
+## Play
+
+Open the folder in **Godot 4.6** and press Play, or export it (desktop, mobile and web presets work
+from the standard templates).
+
+| | |
+|---|---|
+| Click / tap a hero | select, then click a blue tile to move |
+| Menu | attack, skill, item, wait |
+| Click an enemy | see how far it can reach |
+| Drag | pan the camera |
+| Wheel / pinch | zoom |
+| Q / E | turn the camera |
+| Right click / Esc | step back |
+| Space | end the turn |
+
+## Layout
+
+| Path | What |
+|---|---|
+| `data/` | The whole game as JSON: classes, skills, items, heroes, stages, story. See `data/README.md`. |
+| `scripts/rules.gd`, `field.gd`, `ai.gd` | The rules: stats, damage, movement, enemy AI. No rendering. |
+| `scripts/battle.gd` | One battle: turns, orders, on-map combat, events. |
+| `scripts/board.gd` | Builds the 3D battlefield from a stage's tile map. |
+| `scripts/chibi.gd`, `looks.gd` | The Q版 figures and their wardrobe. |
+| `scripts/hud.gd`, `camp.gd`, `title.gd`, `story.gd`, `main.gd` | Screens and game flow. |
+| `tests/` | `autoplay` plays every stage AI-against-AI without a window; `*_shot` scenes take screenshots. |
+| `tools/validate.py` | Checks the data files. |
+
+## Checks
+
+```sh
+python3 tools/validate.py
+godot --headless --path . --import
+godot --headless --path . res://tests/autoplay.tscn
+```
+
+## Making your own campaign
+
+Stages and story are plain data. Add `data/stages/09.json`, describe the map with terrain letters,
+place enemies, write the dialogue, and the engine builds the 3D field from it. `data/README.md`
+documents every field.
+
+## Credits
+
+Code is original to this project. Art, music and sound come from free libraries; see `CREDITS.md`.

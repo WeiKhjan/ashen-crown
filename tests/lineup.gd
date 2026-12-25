@@ -5,7 +5,8 @@ extends Node3D
 ##   --only=a,b       figures by index             --zoom=n   move the camera in
 ##   --anim=Clip --seek=t   freeze a clip          --cls=squire  one class, every tier and branch
 ##   --y=h --pitch=h  camera target / eye height    --weapon=kind  put this in every hand
-##   --bench=1        time 30 figures
+##   --bench=1        time 30 figures                --battle=1   from the battle camera's distance and pitch
+##   --anims=A,B,..   one clip per figure, frozen at its impact   --weapons=a,b,..  one weapon per figure
 
 const WEAPON_OF := {"sword": "sword", "lance": "lance", "axe": "axe", "bow": "bow", "mage": "staff", "cleric": "mace", "dagger": "dagger", "ash": "sword"}
 
@@ -80,23 +81,38 @@ func _ready() -> void:
 	for r in rows.size():
 		for i in rows[r].size():
 			var look: Dictionary = rows[r][i]
+			if args.has("weapons"):
+				var held := str(args["weapons"]).split(",")
+				look["weapon"] = held[i % held.size()]
 			var c := Chibi.create(look)
 			add_child(c)
 			var n: int = rows[r].size()
 			c.position = Vector3((i - (n - 1) * 0.5) * 1.2, 0, -1.9 * r if rows.size() > 1 else 0.0)
 			c.rotation.y = deg_to_rad(turn)
 			var ap: AnimationPlayer = c.find_child("AnimationPlayer", true, false)
-			ap.play(args.get("anim", "Idle"))
-			ap.seek(float(args.get("seek", "0.4")), true)
+			var clip: String = args.get("anim", "Idle")
+			if args.has("anims"):
+				var clips := str(args["anims"]).split(",")
+				clip = clips[i % clips.size()]
+			ap.play(clip)
+			ap.seek(float(args.get("seek", Chibi.IMPACT.get(clip, 0.4))), true)
 			if not args.has("live"):
 				ap.speed_scale = 0.0
 	var cam := Camera3D.new()
 	cam.fov = 30
 	add_child(cam)
+	if args.has("battle"):
+		var tilt := deg_to_rad(50.0)
+		cam.look_at_from_position(Vector3(0, sin(tilt), cos(tilt)) * 20.0 + Vector3(0, 0.5, -0.9), Vector3(0, 0.5, -0.9))
+		await _snap()
+		return
 	var zoom := float(args.get("zoom", "1"))
 	var aim := Vector3(0, float(args.get("y", "0.65")), -0.9 if rows.size() > 1 else 0.0)
 	var high := float(args.get("pitch", "3.4" if rows.size() > 1 else "1.6"))
 	cam.look_at_from_position(Vector3(0, high if not args.has("zoom") else high / zoom + aim.y * (1.0 - 1.0 / zoom), aim.z + 12.0 / zoom), aim)
+	await _snap()
+
+func _snap() -> void:
 	for i in 14:
 		await get_tree().process_frame
 	var img := get_viewport().get_texture().get_image()

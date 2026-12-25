@@ -13,8 +13,8 @@ const GROUND := {
 	"Y": "77736c", "A": "858078",
 }
 const MOODS := {
-	"day": {"sun": Vector3(-52, -32, 0), "light": "fff1d6", "energy": 1.25, "top": "4f86c6", "horizon": "b9d3e8", "ambient": 0.75, "fog": "c5d6e4", "fog_d": 0.004},
-	"dusk": {"sun": Vector3(-24, -58, 0), "light": "ffb070", "energy": 1.35, "top": "3d4f86", "horizon": "f0a070", "ambient": 0.6, "fog": "d8a888", "fog_d": 0.006},
+	"day": {"sun": Vector3(-52, -32, 0), "light": "fff1d6", "energy": 1.6, "top": "4f86c6", "horizon": "b9d3e8", "ambient": 0.75, "fog": "c5d6e4", "fog_d": 0.004},
+	"dusk": {"sun": Vector3(-30, -58, 0), "light": "ffbe86", "energy": 1.7, "top": "3d4f86", "horizon": "f0a070", "ambient": 0.85, "fog": "d8a888", "fog_d": 0.006},
 	"night": {"sun": Vector3(-48, 30, 0), "light": "8ea6e0", "energy": 0.55, "top": "060a1c", "horizon": "1c2a4a", "ambient": 0.55, "fog": "141c30", "fog_d": 0.008, "lamps": true},
 	"fog": {"sun": Vector3(-60, -20, 0), "light": "e0e6ea", "energy": 0.8, "top": "8a979f", "horizon": "b8c2c6", "ambient": 0.9, "fog": "b4bec2", "fog_d": 0.028},
 	"snow": {"sun": Vector3(-40, -25, 0), "light": "eef4ff", "energy": 1.05, "top": "8fa6c0", "horizon": "dfe8f0", "ambient": 0.95, "fog": "dde6ee", "fog_d": 0.012, "snow": true},
@@ -89,7 +89,8 @@ func cell_pos(c: Vector2i) -> Vector3:
 func stand_pos(c: Vector2i) -> Vector3:
 	var p := cell_pos(c)
 	if f.in_map(c) and f.tile(c) == "V":
-		p.z += 0.5
+		p.x += 0.3
+		p.z += 0.42
 		p.y = height(p.x, p.z)
 	return p
 
@@ -131,7 +132,7 @@ func _sky() -> void:
 	env.ambient_light_energy = float(m["ambient"])
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 5.0
+	env.tonemap_white = 3.2
 	env.ssao_enabled = true
 	env.ssao_radius = 0.8
 	env.ssao_intensity = 1.6
@@ -413,10 +414,11 @@ func _houses(lamps: bool) -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := _each("V", func(c: Vector2i) -> void:
 		var p := cell_pos(c)
-		var wd := rng.randf_range(1.25, 1.5)
-		var dp := rng.randf_range(0.95, 1.1)
-		var ht := rng.randf_range(0.95, 1.2)
-		var o := Vector3(p.x + rng.randf_range(-0.12, 0.12), p.y, p.z - TILE * 0.5 + dp * 0.5 + 0.08)
+		# A cottage in the tile's far left corner, low enough not to hide whoever stands behind it.
+		var wd := rng.randf_range(1.15, 1.3)
+		var dp := rng.randf_range(0.85, 0.95)
+		var ht := rng.randf_range(0.7, 0.82)
+		var o := Vector3(p.x - TILE * 0.5 + wd * 0.5 + 0.1, p.y, p.z - TILE * 0.5 + dp * 0.5 + 0.08)
 		_box(stone, o + Vector3(0, 0.08, 0), Vector3(wd + 0.06, 0.2, dp + 0.06))
 		_box(walls, o + Vector3(0, 0.18 + ht * 0.5, 0), Vector3(wd, ht, dp))
 		for sx in [-1.0, 1.0]:
@@ -481,7 +483,10 @@ var _models := {}
 func _model(nm: String) -> Dictionary:
 	if _models.has(nm):
 		return _models[nm]
-	var src: Node3D = load(NATURE + nm + ".gltf").instantiate()
+	var file := NATURE + nm + ".gltf"
+	if not ResourceLoader.exists(file):
+		file = "res://assets/props/" + nm + ".gltf"
+	var src: Node3D = load(file).instantiate()
 	var parts := []
 	var box := AABB()
 	var first := true
@@ -559,6 +564,12 @@ func _plants() -> void:
 				if inside and not snowy:
 					add.call("Bush_Common", _place("Bush_Common", ox + 0.68, oz + 0.68, 0.55))
 					add.call("Fern_1", _place("Fern_1", ox - 0.2, oz + 0.75, 0.4))
+			if t == "V" and inside:
+				# Village clutter in the near left corner, clear of the cottage and of whoever stands here.
+				var pr: String = ["Barrel", "Crate_Wooden", "Bucket_Wooden_1"][rng.randi() % 3]
+				add.call(pr, _place(pr, ox - 0.68, oz + 0.62, {"Barrel": 0.62, "Crate_Wooden": 0.5, "Bucket_Wooden_1": 0.34}[pr]))
+				if rng.randf() < 0.5:
+					add.call("Crate_Wooden", _place("Crate_Wooden", ox - 0.2, oz + 0.78, 0.4))
 			if t == "M":
 				for sp in [Vector2(-0.6, -0.55), Vector2(0.62, -0.6), Vector2(0.7, 0.6), Vector2(-0.68, 0.62)]:
 					var nm: String = ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"][rng.randi() % 3]
@@ -669,7 +680,7 @@ func _tiles_mesh(cells: Array, inset := 0.07, lift := 0.07) -> ArrayMesh:
 	return st.commit()
 
 const HL := {
-	"move": Color(0.25, 0.55, 1.0, 0.42), "attack": Color(1.0, 0.25, 0.2, 0.5), "skill": Color(1.0, 0.6, 0.15, 0.5),
+	"move": Color(0.3, 0.62, 1.0, 0.36), "attack": Color(1.0, 0.25, 0.2, 0.4), "skill": Color(1.0, 0.6, 0.15, 0.5),
 	"heal": Color(0.3, 0.9, 0.45, 0.5), "danger": Color(0.9, 0.2, 0.5, 0.25), "goal": Color(1.0, 0.85, 0.3, 0.55),
 	"area": Color(1.0, 0.9, 0.4, 0.6),
 }

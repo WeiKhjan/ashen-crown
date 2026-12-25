@@ -1,12 +1,15 @@
 class_name BowPose
 extends SkeletonModifier3D
-## Poses the archer's arms over the planted stance: the bow hand goes out to the
-## mark, the string hand draws back to the jaw, then lets go at the clip's impact.
+## Poses the archer over the planted stance: the trunk turns side-on, the bow arm goes out
+## to the mark, the string hand draws back to the jaw, then lets go at the clip's impact.
+## A crossbow is levelled at the chest instead, its bolt loosed at the same moment.
 
 var player: AnimationPlayer
 var _aim := 0.0
-var _left: Vector3i
+var _left := Vector3i(-1, -1, -1)
 var _right: Vector3i
+var _spine: Array[int] = []
+var _head: Array[int] = []
 var _bow: MeshInstance3D
 
 func _arm(sk: Skeleton3D, s: String) -> Vector3i:
@@ -16,37 +19,72 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null or player == null:
 		return
-	if _left == Vector3i.ZERO:
+	if _left.x < 0:
 		_left = _arm(sk, "_l")
 		_right = _arm(sk, "_r")
+		_spine = [sk.find_bone("spine_01"), sk.find_bone("spine_02"), sk.find_bone("spine_03")]
+		_head = [sk.find_bone("neck_01"), sk.find_bone("Head")]
 		_bow = sk.get_node_or_null("WepL/Weapon/Bow")
-	var clip := player.current_animation
+	if _bow == null:
+		return
+	var bolt: bool = _bow.get_meta("bolt")
 	var on := false
 	var pull := 0.0
 	var follow := 0.0
-	if clip == "Bow_Draw" and player.is_playing():
+	if player.current_animation == "Bow_Draw" and player.is_playing():
 		var t := player.current_animation_position
 		var at: float = Chibi.IMPACT["Bow_Draw"]
 		on = t < at + 0.3
 		if t >= at:
 			follow = 1.0 - smoothstep(at + 0.06, at + 0.3, t)
 		pull = smoothstep(0.1, at * 0.85, t) if t < at else 0.0
+		if player.speed_scale == 0.0:
+			_aim = 1.0
 	_aim = move_toward(_aim, 1.0 if on else 0.0, (9.0 if on else 6.0) * get_process_delta_time())
-	if _bow:
-		Chibi.string(_bow, pull if _aim > 0.5 else 0.0)
+	Chibi.string(_bow, (1.0 if on and pull > 0.0 else 0.0) if bolt else (pull if _aim > 0.5 else 0.0))
 	if _aim <= 0.0:
 		return
 	var w := smoothstep(0.0, 1.0, _aim)
-	var chest := sk.get_bone_global_pose(_left.x).origin.lerp(sk.get_bone_global_pose(_right.x).origin, 0.5)
-	var up := Vector3(0.3, 0.95, 0.0).normalized()
+	# Side-on for the bow, a quarter turn for the crossbow; the head stays on the mark.
+	var yaw := (-0.45 if bolt else -0.95) * w
+	for id in _spine:
+		_yaw(sk, id, yaw / 3.0, w)
+	_face(sk, w)
+	var ls := sk.get_bone_global_pose(_left.x).origin
+	var rs := sk.get_bone_global_pose(_right.x).origin
 	var fore := Vector3.BACK
-	var grip := Basis(fore.cross(up).normalized(), fore, fore.cross(up).normalized().cross(fore) * -1.0)
-	grip = Basis(up.cross(fore).normalized() * -1.0, fore, up).orthonormalized()
-	var palm := chest + Vector3(0.1, 0.0, 0.34)
-	_reach(sk, _left, palm - grip * Chibi.PALM_L, grip, Vector3(0.7, -0.7, -0.1), w)
-	var nock := palm + fore * (Chibi.BOW_BACK - Chibi.BOW_DRAW * maxf(pull, follow)) / Chibi.HAND
-	var draw := Basis(fore.cross(Vector3.UP).normalized(), fore, Vector3.UP)
-	_reach(sk, _right, nock - draw * Chibi.PALM_R, draw, Vector3(-0.75, 0.25, -0.6), w)
+	var y := (ls.y + rs.y) * 0.5
+	if bolt:
+		# Palm up under the stock, the other hand on the tiller.
+		var grip := _hand(fore, Vector3(1.0, 0.12, 0.0))
+		var palm := Vector3(-0.02, y + 0.02, ls.z + 0.27)
+		_reach(sk, _left, palm - grip * Chibi.PALM_L * Chibi.HAND, grip, Vector3(0.6, -0.9, 0.0), w)
+		var hold := _hand(Vector3(0.25, 0.25, 1.0).normalized(), Vector3(0.25, 1.0, -0.25))
+		_reach(sk, _right, palm + Vector3(-0.01, -0.01, -0.27) - hold * Chibi.PALM_R * Chibi.HAND, hold, Vector3(-0.9, -0.25, -0.3), w)
+		return
+	var grip := _hand(fore, Vector3(0.18, 0.98, 0.0))
+	var palm := Vector3(0.03, y + 0.03, ls.z + 0.40)
+	_reach(sk, _left, palm - grip * Chibi.PALM_L * Chibi.HAND, grip, Vector3(0.9, -0.5, 0.0), w)
+	var nock := palm + fore * (Chibi.BOW_BACK - Chibi.BOW_DRAW * maxf(pull, follow))
+	var draw := _hand(Vector3(0.45, 0.0, 0.9).normalized(), Vector3.UP)
+	_reach(sk, _right, nock - draw * Vector3(-0.02, 0.105, 0.0) * Chibi.HAND, draw, Vector3(-0.8, 0.45, -0.4), w)
+
+## A hand reaching along `fore` with its thumb side to `up`.
+func _hand(fore: Vector3, up: Vector3) -> Basis:
+	var z := up.slide(fore).normalized()
+	return Basis(fore.cross(z), fore, z)
+
+func _yaw(sk: Skeleton3D, id: int, angle: float, w: float) -> void:
+	var rot := sk.get_bone_global_pose(id).basis.orthonormalized()
+	# Stand up out of the crouch while turning.
+	var lean := Quaternion(rot.y, rot.y.lerp(Vector3.UP, 0.5 * w).normalized())
+	_turn(sk, id, Basis(Vector3.UP, angle) * Basis(lean) * rot)
+
+func _face(sk: Skeleton3D, w: float) -> void:
+	for id in _head:
+		var rot := sk.get_bone_global_pose(id).basis.orthonormalized()
+		var want := sk.get_bone_global_rest(id).basis.orthonormalized()
+		_turn(sk, id, rot.slerp(want, w))
 
 func _turn(sk: Skeleton3D, id: int, rot: Basis) -> void:
 	var t := sk.get_bone_global_pose(id)
