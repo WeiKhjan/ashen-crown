@@ -6,6 +6,11 @@ uniform bool selected = false;
 uniform bool spent = false;
 uniform bool boss = false;
 
+// Preserve the team marker when wading, including a cancelled move back to a ford.
+void vertex() {
+	VERTEX.y += max(0.0, -0.15 - MODEL_MATRIX[3].y);
+}
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(p);

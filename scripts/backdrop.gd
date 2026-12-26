@@ -17,6 +17,8 @@ var radius := 9.0
 var height := 3.2
 var sway := 0.12
 var _t := 0.0
+var _lens: CameraAttributesPractical
+var _framed_radius := -1.0
 
 func setup(kind: String, mood: String) -> void:
 	var f := Field.new()
@@ -28,6 +30,18 @@ func setup(kind: String, mood: String) -> void:
 	cam.fov = 34.0
 	add_child(cam)
 	cam.current = true
+	# Keep haze off the subjects. Near and far planes follow the camera framing.
+	if kind != "hall":
+		board.env.fog_mode = Environment.FOG_MODE_DEPTH
+		board.env.fog_density = 0.6
+		board.env.fog_depth_curve = 0.82
+		board.env.fog_sky_affect = 0.06
+		if RenderingServer.get_current_rendering_method() == "forward_plus":
+			_lens = CameraAttributesPractical.new()
+			_lens.dof_blur_far_enabled = true
+			_lens.dof_blur_far_transition = 7.5
+			_lens.dof_blur_amount = 0.065
+			cam.attributes = _lens
 	focus = board.center() + Vector3(0, 1.0, 0)
 	_place()
 
@@ -47,6 +61,16 @@ func add_figure(look: Dictionary, at: Vector2, yaw := 0.0, clip := "Idle") -> No
 	fig.position = Vector3(at.x, board.height(at.x, at.y), at.y)
 	fig.rotation.y = yaw
 	add_child(fig)
+	var shade := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1.68, 1.21)
+	shade.mesh = plane
+	shade.position.y = 0.08
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/contact.gdshader")
+	shade.material_override = mat
+	fig.add_child(shade)
 	var ap: AnimationPlayer = fig.find_child("AnimationPlayer", true, false)
 	if clip == "Idle" and look.get("weapon", "") in ["sword", "greatsword"]:
 		clip = "Sword_Idle"
@@ -62,6 +86,12 @@ func clear_figures() -> void:
 	figures = []
 
 func _place() -> void:
+	if radius != _framed_radius and board.env.fog_mode == Environment.FOG_MODE_DEPTH:
+		_framed_radius = radius
+		board.env.fog_depth_begin = radius + 0.4
+		board.env.fog_depth_end = radius + 16.0
+		if _lens:
+			_lens.dof_blur_far_distance = radius + 0.55
 	var a := sin(_t * 0.25) * sway
 	cam.look_at_from_position(focus + Vector3(sin(a) * radius, height, cos(a) * radius), focus)
 

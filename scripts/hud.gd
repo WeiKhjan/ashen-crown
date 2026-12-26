@@ -19,6 +19,7 @@ const GOLD := Color("f4cc84")
 const PANEL := Color("101b2af5")
 const EDGE := Color("927951")
 
+var popups_only := false   # Camp supplies its own interface and vignette.
 var quiet := false   # tests: nothing waits for a click
 var no_story := false
 var root: Control
@@ -127,7 +128,7 @@ static func rich(min_size := Vector2(260, 0)) -> RichTextLabel:
 	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return r
 
-static func vignette(parent: Control) -> ShaderMaterial:
+static func vignette(parent: CanvasLayer) -> ShaderMaterial:
 	var overlay := ColorRect.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -143,10 +144,13 @@ func _ready() -> void:
 	root = Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = make_theme()
+	if not popups_only:
+		_edges = vignette(self)
 	add_child(root)
-	_edges = vignette(root)
 	Device.fit(root)
 	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
+	if popups_only:
+		return
 	# Stage title and goal.
 	var head := PanelContainer.new()
 	_head = head
@@ -189,7 +193,7 @@ func _ready() -> void:
 	_set_speed()
 	# Step back without a right mouse button.
 	_cancel = button("取消", 130)
-	pin(_cancel, Control.PRESET_CENTER_RIGHT, -16, 0)
+	pin(_cancel, Control.PRESET_BOTTOM_RIGHT, -16, -16)
 	_cancel.pressed.connect(func() -> void: back.emit())
 	_cancel.visible = false
 	root.add_child(_cancel)
@@ -314,6 +318,8 @@ func _ready() -> void:
 	_tip.add_theme_stylebox_override("normal", box(Color("0e1726e6"), EDGE, 8, 4))
 	_tip.visible = false
 	root.add_child(_tip)
+	_card.visibility_changed.connect(_place_tip)
+	root.resized.connect(_place_tip)
 	_build_dialog()
 
 func _input(e: InputEvent) -> void:
@@ -356,9 +362,17 @@ func show_end(on: bool) -> void:
 func show_cancel(on: bool) -> void:
 	_cancel.visible = on
 
+func _place_tip() -> void:
+	# On a phone the unit card can occupy most of the left half of the screen.
+	var shift := 0.0
+	if _card.visible:
+		shift = maxf(0.0, 32.0 + _card.get_combined_minimum_size().x + (_tip.get_combined_minimum_size().x - root.size.x) * 0.5)
+	pin(_tip, Control.PRESET_CENTER_BOTTOM, shift, -16)
+
 func tip(s: String) -> void:
 	_tip.text = s
 	_tip.visible = not s.is_empty()
+	_place_tip()
 
 func toast(s: String) -> void:
 	if quiet:
@@ -627,9 +641,15 @@ func _figure(look: Dictionary, size: Vector2i, whole: bool, still := false) -> S
 	vp.add_child(l)
 	var fig := Chibi.create(look)
 	vp.add_child(fig)
-	fig.rotation.y = 0.35
+	fig.rotation.y = 0.52 if whole else 0.35
 	var ap: AnimationPlayer = fig.find_child("AnimationPlayer", true, false)
-	ap.play("Idle")
+	ap.play("Sword_Idle" if whole and look.get("weapon", "") in ["sword", "greatsword"] else "Idle")
+	if whole:
+		var rim := DirectionalLight3D.new()
+		rim.rotation_degrees = Vector3(-20, 145, 0)
+		rim.light_color = Color("a0dfff")
+		rim.light_energy = 1.55
+		vp.add_child(rim)
 	if still:
 		ap.advance(0.0)
 		ap.pause()
@@ -692,18 +712,20 @@ func modal(title: String, body: String, buttons: Array, wide := 520.0) -> int:
 	return await _ask(title, r, wide, buttons)
 
 ## The same around any content; `wide` is its width.
-func _ask(title: String, r: Control, wide: float, buttons: Array, gap := 14, min_w := 160.0) -> int:
+func _ask(title: String, r: Control, wide: float, buttons: Array, branches := false) -> int:
 	if _modal:
 		_modal.queue_free()
 	_modal = ColorRect.new()
-	(_modal as ColorRect).color = Color(0, 0, 0, 0.55)
+	(_modal as ColorRect).color = Color("030916bd")
 	_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in [SIDE_LEFT, SIDE_TOP]:   # past the safe margins, to the screen's edge
-		_modal.set_offset(side, -200.0)
-	for side in [SIDE_RIGHT, SIDE_BOTTOM]:
-		_modal.set_offset(side, 200.0)
+	_modal.theme = root.theme
+	# Dim the whole viewport, but keep buttons and text inside the safe area.
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.offset_left = root.offset_left
+	cc.offset_right = root.offset_right
+	cc.offset_top = root.offset_top
+	cc.offset_bottom = root.offset_bottom
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", box(PANEL, GOLD, 22, 10))
 	var v := VBoxContainer.new()
@@ -716,20 +738,27 @@ func _ask(title: String, r: Control, wide: float, buttons: Array, gap := 14, min
 	v.add_child(t)
 	var sc := ScrollContainer.new()   # long pages scroll on a short screen
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.custom_minimum_size.x = wide
 	sc.add_child(r)
 	v.add_child(sc)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", gap)
+	h.add_theme_constant_override("separation", 14)
 	for i in buttons.size():
-		var b := button(str(buttons[i]), min_w)
+		var b := button(str(buttons[i]), 160.0)
+		if branches:
+			var tint: Color = BRANCH_COLORS[i]
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_stylebox_override("normal", box(PANEL.lerp(tint, 0.18), tint, 9))
+			b.add_theme_stylebox_override("hover", box(PANEL.lerp(tint, 0.32), tint, 9))
+			b.add_theme_color_override("font_color", tint)
 		b.pressed.connect(func() -> void: _answer.emit(i))
 		h.add_child(b)
 	v.add_child(h)
 	p.add_child(v)
 	cc.add_child(p)
 	_modal.add_child(cc)
-	root.add_child(_modal)
+	add_child(_modal)
 	reveal(_modal)
 	await get_tree().process_frame
 	sc.custom_minimum_size = Vector2(wide, minf((r.get_content_height() if r is RichTextLabel else r.get_combined_minimum_size().y) + 4.0, root.size.y - 190.0))
@@ -750,34 +779,56 @@ func level_up(u: Unit, res: Dictionary, title := "") -> void:
 		rows += "\n[color=#f4cc84]✦ 习得「%s」[/color]" % DB.skills[s]["name"]
 	await modal(title if title != "" else "%s 升到 Lv %d" % [u.name, u.lv], rows, ["好"], 320.0)
 
-## The branch at a promotion, both shown as they will look: returns "a" or "b".
+const BRANCH_COLORS := [Color("89d9ff"), Color("ffd18c")]
+
+func _branch_card(index: int, width: float, locked := false) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var tint: Color = DIM if locked else BRANCH_COLORS[index]
+	var frame := box(Color("142337").lerp(tint, 0.025 if locked else 0.055), tint.darkened(0.4), 12, 6)
+	frame.shadow_size = 0
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.custom_minimum_size.x = width
+	return panel
+
+## Two live previews. Both buttons remain reachable even with a long skill list.
 func choose_path(u: Unit) -> String:
 	if quiet:
 		return "a"
-	var tree: Dictionary = DB.paths[u.cls]
+	var wide := minf(1060.0, root.size.x - 68.0)
+	var width := floorf((wide - 30.0) * 0.5)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("separation", 14)
 	var names := []
-	for b in ["a", "b"]:
-		var p: String = u.path + b
-		var n: Dictionary = tree[p]
-		names.append(str(n["name"]))
+	for index in 2:
+		var p := u.path + ("a" if index == 0 else "b")
+		names.append("晋升为　" + str(DB.paths[u.cls][p]["name"]))
+		var card := _branch_card(index, width)
 		var col := HBoxContainer.new()
-		col.add_theme_constant_override("separation", 10)
+		col.add_theme_constant_override("separation", 8)
 		var vp := _figure(Looks.build(u.cls, p.length(), p, "player", u.look, Rules.weapon_kind(u)), Vector2i(280, 480), true)
 		_views.append(vp)
+		var seal := ColorRect.new()
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/heraldry.gdshader")
+		mat.set_shader_parameter("accent", BRANCH_COLORS[index])
+		seal.material = mat
+		seal.custom_minimum_size = Vector2(140, 240)
+		seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var pic := TextureRect.new()
 		pic.texture = vp.get_texture()
-		pic.custom_minimum_size = Vector2(140, 240)
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		col.add_child(pic)
-		var t := rich(Vector2(300, 0))
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seal.add_child(pic)
+		col.add_child(seal)
+		var t := rich(Vector2(width - 172, 0))
+		t.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		t.text = path_text(u.cls, p, true)
 		col.add_child(t)
-		row.add_child(col)
-	var i := await _ask("%s 的晋升　·　选择一条路" % u.name, row, 930.0, names, 290, 180.0)
+		card.add_child(col)
+		row.add_child(card)
+	var i := await _ask("%s 的晋升　·　选择一条路" % u.name, row, wide, names, true)
 	for vp in _views:
 		vp.queue_free()
 	_views = []
@@ -786,12 +837,16 @@ func choose_path(u: Unit) -> String:
 ## One promotion in words. `more` adds the promotions that open after it.
 static func path_text(cls: String, p: String, more: bool) -> String:
 	var n: Dictionary = DB.paths[cls][p]
-	var t := "[font_size=22][color=#f4cc84]%s[/color][/font_size]\n[font_size=16]%s[/font_size]\n" % [n["name"], n["desc"]]
+	var accent: Color = BRANCH_COLORS[0 if p.begins_with("a") else 1]
+	var t := "[font_size=22][color=#%s]%s[/color][/font_size]\n[font_size=16]%s[/font_size]\n" % [accent.to_html(false), n["name"], n["desc"]]
 	var up := []
 	for k in Rules.STATS:
 		if int(n["promo"].get(k, 0)) > 0:
 			up.append("%s\u2060+%d" % [Rules.STAT_NAME[k], int(n["promo"][k])])
-	t += "[font_size=15][color=#7dff9a]%s[/color]" % "　".join(up)
+	var gains := "  ".join(up)
+	if more and Device.phone() and up.size() > 4:
+		gains = "　".join(up.slice(0, 3)) + "\n" + "　".join(up.slice(3))
+	t += "[font_size=15][color=#99eabc]%s[/color]" % gains
 	var tr := Rules.traits(n)
 	if tr != "":
 		t += "\n[color=#9ad8ff]%s[/color]" % tr
@@ -803,16 +858,25 @@ static func path_text(cls: String, p: String, more: bool) -> String:
 
 ## The whole tree of one hero's class, with the way taken so far marked.
 func show_tree(u: Unit) -> void:
-	var tree: Dictionary = DB.paths[u.cls]
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	for b in ["a", "b"]:
-		var t := rich(Vector2(450, 0))
-		var s := ""
-		for p in [b, b + "a", b + "b"]:
-			var mark := "[color=#7dff9a]✔ [/color]" if u.path.begins_with(p) else ("[color=#8a7f6a]✕ 已走另一条路 [/color]" if not p.begins_with(u.path.substr(0, p.length())) else "")
-			s += "[font_size=14][color=#bbc6d1]%s Lv %d[/color]　%s[/font_size]\n" % ["第一次转职" if p.length() == 1 else "第二次转职", int(Rules.cls_of(u)["tiers"][p.length()]["lv"]), mark]
-			s += path_text(u.cls, p, false) + "\n\n"
-		t.text = s.strip_edges()
-		row.add_child(t)
-	await _ask("%s 的转职路线" % u.name, row, 950.0, ["关闭"])
+	var wide := minf(1050.0, root.size.x - 68.0)
+	var width := floorf((wide - 30.0) * 0.5)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 10)
+	for suffix in ["", "a", "b"]:
+		for i in 2:
+			var p: String = ("a" if i == 0 else "b") + suffix
+			var taken := u.path.begins_with(p)
+			var locked := not taken and not p.begins_with(u.path)
+			var card := _branch_card(i, width, locked)
+			var t := rich(Vector2(width - 24, 0))
+			var mark := "[color=#99eabc]已晋升[/color]" if taken else ("已走另一条路" if locked else "")
+			var level := int(Rules.cls_of(u)["tiers"][p.length()]["lv"])
+			t.text = "[font_size=14][color=#bbc6d1]%s Lv %d　%s[/color][/font_size]\n" % ["第一次转职" if suffix == "" else "第二次转职", level, mark]
+			t.text += path_text(u.cls, p, false)
+			if locked:
+				t.modulate = Color("c1c9d4")
+			card.add_child(t)
+			grid.add_child(card)
+	await _ask("%s 的转职路线" % u.name, grid, wide, ["关闭"])

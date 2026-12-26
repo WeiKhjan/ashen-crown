@@ -52,7 +52,6 @@ func _ready() -> void:
 				out.blend_rect(img, Rect2i(0, 0, 256, 256), Vector2i.ZERO)
 				out.save_png("%s/icon.png" % args["out"])
 			"path", "tree":
-				Save.new_game()
 				var h := Hud.new()
 				n = h
 				add_child(h)
@@ -77,6 +76,8 @@ func _ready() -> void:
 				(n as Story).tell("title", "night", DB.story["prologue"])
 		await get_tree().create_timer(2.0).timeout
 		await _snap("ui_" + what)
+		if what in ["path", "tree"]:
+			(n as Hud)._answer.emit(0)
 		n.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()

@@ -8,12 +8,12 @@ func _ready() -> void:
 	var back := Backdrop.new()
 	add_child(back)
 	back.setup("title", "dusk")
-	back.radius = 7.4
+	back.radius = 7.65
 	back.height = 0.91
 	back.sway = 0.045
 	var c := back.board.center()
 	back.focus = c + Vector3(0, 0.88, 1.2)
-	var cast := [["rayne", Vector2(0.92, 3.38), 0.29], ["elinor", Vector2(2.28, 2.75), -0.58], ["gareth", Vector2(-0.12, 2.44), -0.33]]
+	var cast := [["rayne", Vector2(1.04, 3.38), 0.34], ["elinor", Vector2(2.28, 2.75), -0.58], ["gareth", Vector2(0.03, 2.44), -0.08]]
 	back.fill_light(c + Vector3(1, 2.6, 5.6), 2.25)
 	for row in cast:
 		var h: Dictionary = DB.heroes[row[0]]
@@ -24,30 +24,26 @@ func _ready() -> void:
 	add_child(layer)
 	var root := Control.new()
 	root.theme = Hud.make_theme()
-	layer.add_child(root)
-	Device.fit(root)
-	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
 	var shade := ColorRect.new()
 	var wash := ShaderMaterial.new()
 	wash.shader = preload("res://shaders/frontispiece.gdshader")
 	shade.material = wash
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.offset_left = -200
-	shade.offset_top = -200
-	shade.offset_right = 200
-	shade.offset_bottom = 200
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(shade)
+	layer.add_child(shade)
+	layer.add_child(root)
+	Device.fit(root)
+	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
 	var col := VBoxContainer.new()
-	Hud.pin(col, Control.PRESET_CENTER_LEFT, 82, -4)
-	col.custom_minimum_size.x = 320
+	Hud.pin(col, Control.PRESET_CENTER_LEFT, 30 if Device.phone() else 82, -4)
+	col.custom_minimum_size.x = 282 if Device.phone() else 320
 	col.add_theme_constant_override("separation", 10)
 	root.add_child(col)
 	col.add_child(Hud.Insignia.new("crown", 70))
 	var name := Label.new()
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.text = str(DB.story.get("title", "灰冠纪"))
-	name.add_theme_font_size_override("font_size", 92)
+	name.add_theme_font_size_override("font_size", 78 if Device.phone() else 92)
 	name.add_theme_color_override("font_color", Color("ffe1a4"))
 	name.add_theme_color_override("font_outline_color", Color("10182a"))
 	name.add_theme_constant_override("outline_size", 4)
@@ -61,7 +57,7 @@ func _ready() -> void:
 	sub.add_theme_constant_override("outline_size", 2)
 	col.add_child(sub)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 28)
+	gap.custom_minimum_size = Vector2(0, 12 if Device.phone() else 28)
 	col.add_child(gap)
 	var resume := Save.has_save()
 	if resume:
@@ -91,5 +87,7 @@ func _ready() -> void:
 	note.text = "原创作品　·　Godot 4　·　素材见 CREDITS.md"
 	Hud.pin(note, Control.PRESET_BOTTOM_RIGHT, -16, -10)
 	note.add_theme_font_size_override("font_size", 14)
-	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	note.add_theme_color_override("font_color", Color("ddd8c9"))
+	note.add_theme_color_override("font_outline_color", Hud.PANEL)
+	note.add_theme_constant_override("outline_size", 3)
 	root.add_child(note)

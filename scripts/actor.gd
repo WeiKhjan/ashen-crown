@@ -209,9 +209,16 @@ func _action(clip: String, contact: float, speed: float) -> Array:
 
 ## Throw what is in the hand: a knife at someone out of reach.
 func hurl() -> Array:
-	var total := play("OverhandThrow", 1.2)
-	ap.queue("Idle")
-	return [float(Chibi.IMPACT["OverhandThrow"]) / 1.2, total]
+	return _action("OverhandThrow", Chibi.IMPACT["OverhandThrow"], 1.2)
+
+func loose_knife() -> Vector3:
+	var grip := _skeleton.get_node_or_null("WepR") as Node3D
+	if grip:
+		grip.hide()
+		var tw := grip.create_tween()
+		tw.tween_interval(Fx.KNIFE_TIME)
+		tw.tween_callback(grip.show)
+	return release_point(true)
 
 func cast() -> Array:
 	return _action("Spell_Simple_Shoot", Chibi.IMPACT["Spell_Simple_Shoot"], 1.0)
@@ -223,8 +230,8 @@ func skill(sid: String, physical: bool) -> Array:
 	return strike(true) if physical else cast()
 
 ## Both the casting palm and the bow are attached to the left hand.
-func release_point() -> Vector3:
-	var hand := _skeleton.find_bone("hand_l")
+func release_point(right := false) -> Vector3:
+	var hand := _skeleton.find_bone("hand_r" if right else "hand_l")
 	if hand < 0:
 		return position + Vector3.UP
 	return to_local(_skeleton.to_global(_skeleton.get_bone_global_pose(hand).origin)) + position

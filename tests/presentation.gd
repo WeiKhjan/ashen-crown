@@ -7,7 +7,20 @@ func check(ok: bool, description: String) -> void:
 		push_error(description)
 		failures += 1
 
+func _press_branch(hud: Hud, index: int) -> void:
+	for frame in 4:
+		await get_tree().process_frame
+	var buttons := hud._modal.find_children("*", "Button", true, false)
+	check(buttons.size() == 2, "Missing promotion choice")
+	for b in buttons:
+		check(hud.root.get_global_rect().encloses(b.get_global_rect()), "Choice outside safe area")
+	if index < buttons.size():
+		buttons[index].pressed.emit()
+	else:
+		hud._answer.emit(0)
+
 func _ready() -> void:
+	Device.apply(get_window())
 	Save.new_game()
 	Sfx.mute = true
 	var board := Board.new()
@@ -43,8 +56,29 @@ func _ready() -> void:
 		var timing := actor.skill(sid, DB.skills[sid].kind == "phys")
 		check(timing[0] > 0 and timing[0] < timing[1], "Invalid release frame " + sid)
 		check(actor.ap.current_animation == Actor.GESTURES[sid][0], "Missing clip " + sid)
+	var cam := TacCam.new()
+	add_child(cam)
+	cam.turn(1)
+	cam.frame_action(Vector3.ZERO, Vector3.RIGHT * 2)
+	await get_tree().create_timer(0.75).timeout
+	check(absf(cam.yaw - PI * 0.5) > 0.4, "Aligned duel still viewed end-on")
+	cam.end_action()
+	await get_tree().create_timer(0.75).timeout
+	check(absf(cam.yaw - PI * 0.5) < 0.01, "Duel changed map rotation")
 	var effects := Node3D.new()
 	add_child(effects)
+	var rogue := Actor.new()
+	add_child(rogue)
+	rogue.setup(Rules.unit_from_hero(Rules.new_hero("vera", 8)), Vector3.ZERO)
+	var throw_time := rogue.hurl()
+	check(rogue.ap.current_animation == "OverhandThrow", "Missing knife throw")
+	await get_tree().create_timer(throw_time[0]).timeout
+	var from := rogue.loose_knife()
+	var grip := rogue._skeleton.get_node("WepR") as Node3D
+	check(not grip.visible and from.distance_to(rogue.release_point()) > 0.1, "Knife must leave the right hand")
+	Fx.knife(effects, from, Vector3(3, 1, 2))
+	await get_tree().create_timer(Fx.KNIFE_TIME + 0.06).timeout
+	check(grip.visible, "Weapon missing after throw")
 	var seen := {}
 	for skill in DB.skills.values():
 		var kind := str(skill.fx)
@@ -62,5 +96,23 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await get_tree().create_timer(1.65).timeout
 	check(effects.get_child_count() == 0, "Effects leaked beyond their lifetime")
+	var hud := Hud.new()
+	add_child(hud)
+	hud.bare()
+	hud.show_unit(hero, board.f)
+	hud.show_cancel(true)
+	hud.tip("道路　移动 2 / 5　防御 +0%　闪避 +0%")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not hud._tip.get_global_rect().intersects(hud._card.get_global_rect()), "Movement tip overlaps unit stats")
+	check(not hud._tip.get_global_rect().intersects(hud._cancel.get_global_rect()), "Cancel covers the movement tip")
+	check(hud.root.get_global_rect().encloses(hud._card.get_global_rect()), "Stats outside safe area")
+	var popup := Hud.new()
+	popup.popups_only = true
+	add_child(popup)
+	_press_branch(popup, 1)
+	check(await popup.choose_path(hero) == "b", "Wrong promotion branch")
+	await get_tree().process_frame
+	check(popup._views.is_empty() and popup._modal == null, "Leaked promotion previews")
 	print("PRESENTATION DONE frames=%d effects=%d fails=%d" % [frames, seen.size(), failures])
 	get_tree().quit(1 if failures else 0)

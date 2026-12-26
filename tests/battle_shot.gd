@@ -121,20 +121,24 @@ func _one(n: int) -> void:
 			if args["do"] == "attack":
 				_perform(b, a, d)
 			else:
-				var mage: Unit = heroes[0]
+				var caster: Unit = heroes[0]
 				for h in heroes:
 					if Rules.type_of(h) == "mage":
-						mage = h
-				d.x = mage.x + 2
-				d.y = mage.y
-				(d.actor as Actor).position = b.board.stand_pos(d.cell())
-				var sk := Rules.skills_of(mage)
+						caster = h
+				var sk := Rules.skills_of(caster)
 				var sid := str(args.get("spell", sk[-1] if not sk.is_empty() else "powerStrike"))
 				if not DB.skills.has(sid):
 					push_error("Unknown skill " + sid)
 					get_tree().quit(1)
 					return
-				_perform(b, mage, d, sid)
+				for h in heroes:
+					if sid in Rules.skills_of(h) or (DB.skills[sid].fx == "knife" and Rules.weapon_kind(h) == "dagger"):
+						caster = h
+						break
+				d.x = caster.x + clampi(int(DB.skills[sid].range[1]), 1, 2)
+				d.y = caster.y
+				(d.actor as Actor).position = b.board.stand_pos(d.cell())
+				_perform(b, caster, d, sid)
 			for i in 6:
 				await get_tree().create_timer(0.22).timeout
 				await _snap("%s_%d" % [tag, i])
@@ -150,5 +154,6 @@ func _perform(b: Battle, a: Unit, d: Unit, sid := "") -> void:
 	if sid.is_empty():
 		await b._attack(a, d)
 	else:
-		await b._cast(a, sid, a.cell() if Field.helps(DB.skills[sid]) else d.cell())
+		var self_target := Field.helps(DB.skills[sid]) or int(DB.skills[sid].range[1]) == 0
+		await b._cast(a, sid, a.cell() if self_target else d.cell())
 	b.state = "idle"

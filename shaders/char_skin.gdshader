@@ -16,10 +16,13 @@ void fragment() {
 	vec3 mean = ink(vec3(0.73, 0.52, 0.355));
 	vec3 paint = clamp(t / mean, vec3(0.02), vec3(2.0));
 	ALBEDO = tone * mix(vec3(dot(paint, vec3(0.333))), paint, 0.55 * blush);
-	ROUGHNESS = 0.62;
+	// Soften the baked shadows where they meet the runtime key light.
+	ALBEDO = mix(ALBEDO, tone, 0.16);
+	EMISSION = ALBEDO * 0.045;
+	ROUGHNESS = 0.69;
 	SPECULAR = 0.35;
 	NORMAL_MAP = texture(bump_map, UV).rgb;
-	NORMAL_MAP_DEPTH = 0.45;
+	NORMAL_MAP_DEPTH = 0.3;
 	RIM = 0.12;
 	RIM_TINT = 0.6;
 }

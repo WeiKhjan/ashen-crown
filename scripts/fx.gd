@@ -1,7 +1,11 @@
 class_name Fx
 ## Short-lived effects on the battlefield: numbers, sparks, blade trails, spells.
 
+const KNIFE_TIME := 0.29
+const DRAIN_TIME := 0.35
 const SPELL := {
+	"knife": {"col": "afe7ff", "shape": "knife", "sfx": "stab"},
+	"burst": {"col": "ffda88", "shape": "burst", "sfx": "swing"},
 	"fire": {"col": "ff8a2a", "shape": "bolt", "sfx": "skill"}, "fireball": {"col": "ff6a1a", "shape": "bolt", "big": true, "sfx": "boom"},
 	"ice": {"col": "9adfff", "shape": "bolt", "sfx": "skill"}, "blizzard": {"col": "cfeeff", "shape": "rain", "sfx": "skill"},
 	"thunder": {"col": "fff2a0", "shape": "pillar", "sfx": "boom"}, "meteor": {"col": "ff5a20", "shape": "rain", "big": true, "sfx": "boom"},
@@ -336,7 +340,28 @@ static func bolt(parent: Node3D, from: Vector3, to: Vector3, col: Color, dur: fl
 			tail.basis = Basis(Quaternion(Vector3.UP, delta.normalized())).scaled_local(Vector3(1, delta.length(), 1)), 0.0, 1.0, dur)
 	tw.tween_callback(mi.queue_free)
 
-static func arrow(parent: Node3D, from: Vector3, to: Vector3, dur: float) -> void:
+## Rotate around the balance point. Finish tip-first along the descending tangent.
+static func knife(parent: Node3D, from: Vector3, to: Vector3) -> void:
+	var pivot := Node3D.new()
+	var blade := Chibi.weapon("dagger", {"blade": Color("d8f3ff")})
+	blade.scale *= 1.6
+	blade.position.y = -0.23
+	pivot.add_child(blade)
+	pivot.position = from
+	parent.add_child(pivot)
+	var arc := from.distance_to(to) * 0.1
+	var axis := Vector3.UP.cross(to - from).normalized()
+	if axis.is_zero_approx():
+		axis = Vector3.RIGHT
+	var tw := pivot.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		pivot.position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * arc
+		var tangent := (to - from + Vector3.UP * cos(t * PI) * arc * PI).normalized()
+		pivot.basis = Basis(axis, TAU * t) * Basis(Quaternion(Vector3.UP, tangent)), 0.0, 1.0, KNIFE_TIME)
+	tw.tween_callback(pivot.queue_free)
+	flare(parent, from, color_of("knife"), 1.2, 0.16)
+
+static func arrow(parent: Node3D, from: Vector3, to: Vector3, dur: float, delay := 0.0) -> void:
 	var mi := MeshInstance3D.new()
 	var c := CylinderMesh.new()
 	c.top_radius = 0.023
@@ -358,6 +383,10 @@ static func arrow(parent: Node3D, from: Vector3, to: Vector3, dur: float) -> voi
 	parent.add_child(mi)
 	var arc := from.distance_to(to) * 0.12
 	var tw := mi.create_tween()
+	if delay > 0.0:
+		mi.hide()
+		tw.tween_interval(delay)
+		tw.tween_callback(mi.show)
 	tw.tween_method(func(t: float) -> void:
 		var p := from.lerp(to, t) + Vector3(0, sin(t * PI) * arc, 0)
 		var ahead := from.lerp(to, t + 0.02) + Vector3(0, sin((t + 0.02) * PI) * arc, 0)
@@ -382,6 +411,15 @@ static func spell(parent: Node3D, kind: String, from: Vector3, points: Array, ha
 			land = 0.35
 			for p in points:
 				bolt(parent, hand, p + Vector3(0, 0.7, 0), col, land, big, 0.6 if big else 0.2)
+		"knife":
+			land = KNIFE_TIME
+			for p in points:
+				knife(parent, hand, p + Vector3.UP * 0.92)
+		"burst":
+			land = 0.38
+			for p in points:
+				for i in 3:
+					arrow(parent, hand, p + Vector3.UP * (0.66 + i * 0.17), 0.22, i * 0.08)
 		"arrow":
 			land = 0.3
 			for p in points:
@@ -424,7 +462,7 @@ static func impact(parent: Node3D, kind: String, at: Vector3, source: Vector3) -
 			slash(parent, origin, yaw, col, true)
 			if kind == "cross":
 				slash(parent, origin, yaw, Color("ff9e4f"), true, -0.82)
-		"bash", "stab", "thrust", "arrow":
+		"bash", "stab", "thrust", "arrow", "burst", "knife":
 			ring(parent, at, col, 1.24, 0.35, 0.5)
 		"ice", "blizzard", "quake", "fire", "fireball", "meteor":
 			eruption(parent, at, kind, col)
@@ -451,7 +489,7 @@ static func impact(parent: Node3D, kind: String, at: Vector3, source: Vector3) -
 			sparks(parent, at + Vector3(0, 0.3, 0), col, 12, 1.6, 0.9, 0.09, 2.5)
 		"slash":
 			sparks(parent, at + Vector3(0, 0.8, 0), col, 12, 3.5, 0.35, 0.08)
-		"arrow":
+		"arrow", "burst", "knife":
 			sparks(parent, at + Vector3(0, 0.7, 0), col, 6, 2.0, 0.3, 0.06)
 
 ## Each planted foot leaves a short, terrain-specific trace.

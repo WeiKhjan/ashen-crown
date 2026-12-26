@@ -339,14 +339,15 @@ func _blow(a: Unit, d: Unit) -> int:
 	Sfx.play("swing_heavy" if crit else "swing")
 	await _wait(float(t[0]))
 	if far or caster:
-		var from := _actor(a).release_point() if caster or kind == "bow" else _pos(a) + Vector3.UP
 		var to := _pos(d) + Vector3(0, 0.8, 0)
 		if not auto:
-			if kind == "bow" or knife:
-				Fx.arrow(self, from, to, 0.22)
+			if knife:
+				Fx.knife(self, _actor(a).loose_knife(), to)
+			elif kind == "bow":
+				Fx.arrow(self, _actor(a).release_point(), to, 0.22)
 			else:
-				Fx.bolt(self, from, to, Color("b9a0ff"), 0.22)
-		await _wait(0.22)
+				Fx.bolt(self, _actor(a).release_point(), to, Color("b9a0ff"), 0.22)
+		await _wait(Fx.KNIFE_TIME if knife else 0.22)
 	if hit:
 		_strike_fx(a, d, crit, str(calc["tag"]), float(calc["adv"]))
 		_hurt(d, dmg, _pos(a))
@@ -423,9 +424,9 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 	_focus(_pos(u), mid)
 	var fx := str(sk.get("fx", "fire"))
 	var phys: bool = sk["kind"] == "phys"
-	var knife := phys and Rules.weapon_kind(u) == "dagger" and int(sk["range"][1]) > 1
+	var knife := fx == "knife"
 	var t0 := _actor(u).hurl() if knife else _actor(u).skill(sid, phys)
-	if phys and not knife and Field.dist(u.cell(), aim) == 1 and not sk.has("line"):
+	if phys and not knife and Rules.weapon_kind(u) != "bow" and Field.dist(u.cell(), aim) == 1 and not sk.has("line"):
 		_actor(u).lunge(mid, float(t0[0]))
 	if not auto:
 		hud.skill_title(str(sk["name"]), Fx.color_of(fx))
@@ -433,11 +434,16 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 	await _wait(float(t0[0]))
 	var land := 0.0
 	if not auto:
-		land = Fx.spell(self, fx, _pos(u), points, _actor(u).release_point())
+		var hand := _actor(u).loose_knife() if knife else _actor(u).release_point()
+		land = Fx.spell(self, fx, _pos(u), points, hand)
 	await _wait(land)
 	var earned := 0
+	var before := u.hp
 	for t in hits:
 		earned += _apply_skill(u, t, sk, fx)
+	if not auto and sk.has("drain") and u.hp > before:
+		# A multi-target drain gets a single readable number as the trails arrive.
+		Fx.text(self, _actor(u).feedback(), "+%d" % (u.hp - before), Color("7dff9a"), 60, Fx.DRAIN_TIME)
 	if not auto and not hits.is_empty() and sk["kind"] in ["phys", "magic"]:
 		cam.shake(0.35)
 	await _wait(0.7)
@@ -468,7 +474,8 @@ func _apply_skill(u: Unit, t: Unit, sk: Dictionary, fx: String) -> int:
 				var back := mini(u.mhp - u.hp, int(round(dmg * float(sk["drain"]))))
 				if back > 0:
 					u.hp += back
-					Fx.text(self, _actor(u).feedback(), "+%d" % back, Color("7dff9a"), 60)
+					if not auto:
+						Fx.bolt(self, at + Vector3.UP, _pos(u) + Vector3.UP, Color("ed5288"), Fx.DRAIN_TIME, false, 0.68)
 					_actor(u).refresh()
 			if sk.has("status") and t.hp > 0 and rng.randi_range(1, 100) <= Field.status_chance(u, t, sk):
 				_afflict(t, str(sk["status"]), sk)

@@ -27,18 +27,33 @@ func _loading() -> void:
 	if _screen:
 		_screen.queue_free()
 	var layer := CanvasLayer.new()
+	var stage: Dictionary = DB.stages[Save.stage]
 	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.045, 0.04)
+	bg.color = Color(Hud.PANEL, 1.0)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(bg)
-	var l := Label.new()
-	l.text = "%s\n%s" % [DB.stages[Save.stage].get("chapter", ""), "行军中……"]
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 26)
-	l.add_theme_color_override("font_color", Hud.GOLD)
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.add_child(l)
+	Hud.vignette(layer)
+	var col := VBoxContainer.new()
+	Hud.pin(col, Control.PRESET_CENTER, 0, 0)
+	col.add_theme_constant_override("separation", 14)
+	layer.add_child(col)
+	col.add_child(Hud.Insignia.new("crown", 62))
+	for row in [[stage.get("chapter", ""), 21, Hud.GOLD], [stage.get("title", ""), 42, Hud.INK], ["行军中……", 17, Hud.DIM]]:
+		var label := Label.new()
+		label.text = row[0]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", row[1])
+		label.add_theme_color_override("font_color", row[2])
+		col.add_child(label)
+	var route := HBoxContainer.new()
+	route.alignment = BoxContainer.ALIGNMENT_CENTER
+	route.add_theme_constant_override("separation", 8)
+	col.add_child(route)
+	for i in DB.stages.size():
+		var step := ColorRect.new()
+		step.custom_minimum_size = Vector2(32, 3)
+		step.color = Hud.GOLD if i <= Save.stage else Color("344157")
+		route.add_child(step)
 	_screen = layer
 	add_child(layer)
 	for i in 3:

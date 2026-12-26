@@ -34,12 +34,13 @@ func _ready() -> void:
 	root = Control.new()
 	root.theme = Hud.make_theme()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Hud.vignette(layer)
 	layer.add_child(root)
 	_hud = Hud.new()
+	_hud.popups_only = true
 	add_child(_hud)
-	_hud.bare()
-	Device.fit(root)
-	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
+	_frame()
+	get_viewport().size_changed.connect(_frame)
 	var next: Dictionary = DB.stages[mini(Save.stage, DB.stages.size() - 1)]
 	var head := PanelContainer.new()
 	head.position = Vector2(14, 12)
@@ -53,22 +54,27 @@ func _ready() -> void:
 	heading.add_child(t)
 	hv.add_child(heading)
 	var nx := Label.new()
-	nx.text = "下一战：%s　%s" % [next.get("chapter", ""), next.get("title", "")]
+	nx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nx.custom_minimum_size.x = 266
+	nx.text = "下一战　%s\n%s" % [next.get("chapter", ""), next.get("title", "")]
 	nx.add_theme_font_size_override("font_size", 16)
+	nx.add_theme_color_override("font_color", Hud.DIM)
 	hv.add_child(nx)
 	_gold = Label.new()
 	_gold.add_theme_font_size_override("font_size", 16)
 	_gold.add_theme_color_override("font_color", Color("f0d890"))
-	hv.add_child(_gold)
+	_gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	heading.add_child(_gold)
 	head.add_child(hv)
 	root.add_child(head)
 	# The party, down the left.
 	var lp := PanelContainer.new()
-	lp.position = Vector2(14, 138)
+	lp.position = Vector2(14, 142)
 	_left = VBoxContainer.new()
 	_left.add_theme_constant_override("separation", 6)
 	var ls := ScrollContainer.new()
-	ls.custom_minimum_size = Vector2(266, minf(440.0, root.size.y - 124.0 - 100.0))
+	ls.custom_minimum_size = Vector2(266, minf(440.0, root.size.y - 242.0))
 	ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ls.add_child(_left)
 	lp.add_child(ls)
@@ -97,6 +103,15 @@ func _ready() -> void:
 	root.add_child(quit)
 	_who = str(Save.order[0])
 	_refresh()
+
+# Keep the hero centred between the two panels, including on notched phones.
+func _frame() -> void:
+	Device.fit(root)
+	var gap := maxf(root.size.x - 290.0 - 474.0 - 28.0, 135.0)
+	back.radius = clampf(4.65 * 315.0 / gap, 4.65, 7.4)
+	var distance := Vector2(back.radius, back.height).length()
+	var per_pixel := 2.0 * distance * tan(deg_to_rad(back.cam.fov * 0.5)) / get_viewport().get_visible_rect().size.y
+	back.cam.h_offset = (92.0 - (root.offset_left + root.offset_right) * 0.5) * per_pixel - 0.42
 
 func _unit(id: String) -> Unit:
 	return Rules.unit_from_hero(Save.party[id])
@@ -155,6 +170,8 @@ func _refresh() -> void:
 		var id := str(Save.order[i])
 		var u := _unit(id)
 		var b := Hud.button("%s　%s Lv%d" % [u.name, Rules.class_title(u), u.lv], 250)
+		b.add_theme_font_size_override("font_size", 17)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if id == _who:
 			Hud.primary(b)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -177,7 +194,8 @@ func _refresh() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	for t in [["hero", "角色"], ["shop", "商人"], ["bag", "行囊"]]:
-		var b := Hud.button(t[1], 134)
+		var b := Hud.button(t[1], 128)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _tab == t[0]:
 			Hud.primary(b)
 		var key: String = t[0]
@@ -228,9 +246,31 @@ func _hero_tab() -> void:
 	var rec: Dictionary = Save.party[_who]
 	var u := _unit(_who)
 	var h: Dictionary = DB.heroes[_who]
-	_right.add_child(_label("%s　%s　Lv %d" % [u.name, Rules.class_title(u), u.lv], 24, Hud.GOLD))
+	var heading := HBoxContainer.new()
+	var nameplate := _label("%s　%s　Lv %d" % [u.name, Rules.class_title(u), u.lv], 21, Hud.GOLD)
+	nameplate.custom_minimum_size.x = 286
+	nameplate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(nameplate)
+	var tree := Hud.button("转职路线", 124)
+	tree.pressed.connect(func() -> void: _hud.show_tree(u))
+	heading.add_child(tree)
+	_right.add_child(heading)
 	_right.add_child(_label(str(h.get("bio", "")), 15, Hud.DIM))
-	_right.add_child(_label("生命 %d　魔力 %d　经验 %d/100\n攻击 %d　防御 %d　法力 %d　敏捷 %d　移动 %d" % [u.mhp, u.mmp, u.exp, Rules.atk_of(u), Rules.def_of(u), Rules.mag_of(u), Rules.spd_of(u), Rules.mov_of(u)], 18))
+	var stats := HBoxContainer.new()
+	for pair in [["生命", u.mhp], ["魔力", u.mmp], ["攻击", Rules.atk_of(u)], ["防御", Rules.def_of(u)], ["法力", Rules.mag_of(u)], ["敏捷", Rules.spd_of(u)], ["移动", Rules.mov_of(u)]]:
+		var stat := PanelContainer.new()
+		var bg := Hud.box(Color("182a3e"), Color("304259"), 4, 3)
+		bg.shadow_size = 0
+		stat.add_theme_stylebox_override("panel", bg)
+		stat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var label := Hud.rich(Vector2(38, 0))
+		label.text = "[center][font_size=14][color=#bbc6d1]%s[/color][/font_size]\n[color=#ffda96]%d[/color][/center]" % pair
+		stat.add_child(label)
+		stats.add_child(stat)
+	_right.add_child(stats)
+	var xp := Hud.Gauge.new("经验", Hud.GOLD, 310)
+	xp.set_amount(u.exp, 100)
+	_right.add_child(xp)
 	if _slot == "":
 		for s in ["weapon", "armor", "acc"]:
 			var cur := str(rec.get(s, ""))
@@ -242,12 +282,6 @@ func _hero_tab() -> void:
 		for s in Rules.skills_of(u):
 			sk.append("%s（MP %d）" % [DB.skills[s]["name"], int(DB.skills[s]["mp"])])
 		_right.add_child(_label("技能　" + ("　".join(sk) if not sk.is_empty() else "尚未习得"), 16))
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 8)
-		_right.add_child(line)
-		var tree := Hud.button("转职路线", 150)
-		tree.pressed.connect(func() -> void: _hud.show_tree(u))
-		line.add_child(tree)
 		var i := Save.order.find(_who)
 		if i > 1:
 			var up := Hud.button("排到前面（出战顺序）", 240)
@@ -255,7 +289,7 @@ func _hero_tab() -> void:
 				Save.order.remove_at(i)
 				Save.order.insert(i - 1, _who)
 				_refresh())
-			line.add_child(up)
+			_right.add_child(up)
 	else:
 		_right.add_child(_label("更换%s" % SLOT[_slot], 18, Hud.GOLD))
 		var cur := str(rec.get(_slot, ""))

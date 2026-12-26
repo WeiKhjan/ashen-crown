@@ -13,7 +13,7 @@ static func apply(window: Window) -> void:
 
 ## Keep a full-screen control inside the part of the screen nothing covers.
 static func fit(root: Control) -> void:
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not phone():
 		return
 	var l := 0.0

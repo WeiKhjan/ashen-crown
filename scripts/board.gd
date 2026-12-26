@@ -47,7 +47,6 @@ func build(field: Field, stage_mood: String) -> void:
 	_structures()
 	if mood != "hall":
 		_plants()
-	_water()
 	_weather()
 	_cursor = _tiles_node(Color(1.0, 0.92, 0.5, 0.8), 0.25)
 	_cursor.material_override.set_shader_parameter("cursor", true)
@@ -258,6 +257,7 @@ func _ground() -> void:
 	m.set_shader_parameter("detail", _detail)
 	m.set_shader_parameter("detail_n", _detail_n)
 	_chunks(st, m, "Ground")
+	_water(verts, nx + 1, nz + 1)
 
 func _tex_mat(folder: String, scale := 0.5, tint := Color.WHITE) -> StandardMaterial3D:
 	var key := folder + str(scale) + tint.to_html()
@@ -592,6 +592,14 @@ func _scatter(nm: String, places: Array, shadows := true) -> void:
 		if not patches.has(key):
 			patches[key] = []
 		patches[key].append(places[i])
+	# All patches share one wind material in world space.
+	var grass: ShaderMaterial
+	if nm.begins_with("Grass"):
+		if not _mats.has("grass"):
+			grass = ShaderMaterial.new()
+			grass.shader = preload("res://shaders/grass.gdshader")
+			_mats["grass"] = grass
+		grass = _mats["grass"]
 	for part in _model(nm)["parts"]:
 		for key in patches:
 			var lot: Array = patches[key]
@@ -607,6 +615,8 @@ func _scatter(nm: String, places: Array, shadows := true) -> void:
 			mmi.name = nm
 			mmi.multimesh = mm
 			mmi.position = mid
+			if grass:
+				mmi.material_override = grass
 			if not shadows or key.z == 1:
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mmi)
@@ -677,7 +687,7 @@ func _plants() -> void:
 		_scatter(nm, lots[nm], not nm.begins_with("Grass") and not nm.begins_with("Flower"))
 
 # ---------------------------------------------------------------- water, weather
-func _water() -> void:
+func _water(ground: PackedVector3Array, width: int, depth: int) -> void:
 	var wet := false
 	for row in f.map:
 		if "W" in str(row) or "T" in str(row):
@@ -691,6 +701,16 @@ func _water() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/water.gdshader")
 	m.set_shader_parameter("waves", _detail_n)
+	# Sample the very same heights as the terrain mesh, even on mobile where
+	# reading the frame depth would require an additional render pass.
+	var heights := PackedByteArray()
+	heights.resize(ground.size())
+	for i in ground.size():
+		heights[i] = clampi(roundi((0.1 - ground[i].y) * 255.0), 0, 255)
+	var image := Image.create_from_data(width, depth, false, Image.FORMAT_R8, heights)
+	m.set_shader_parameter("bed", ImageTexture.create_from_image(image))
+	m.set_shader_parameter("origin", Vector2(ground[0].x, ground[0].z))
+	m.set_shader_parameter("spacing", STEP)
 	if mood == "night":
 		m.set_shader_parameter("shallow", Color(0.1, 0.18, 0.28))
 		m.set_shader_parameter("deep", Color(0.02, 0.05, 0.1))

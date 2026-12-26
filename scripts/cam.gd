@@ -14,6 +14,7 @@ var _to := Vector3.ZERO
 var _dist_to := 24.0
 var _focus_pitch := deg_to_rad(50.0)
 var _return_dist := 24.0
+var _focus_yaw := 0.0
 var _trauma := 0.0
 var slow := 6.0
 
@@ -37,11 +38,17 @@ func look(at: Vector3, d := -1.0, instant := false) -> void:
 
 func frame_action(a: Vector3, b: Vector3) -> void:
 	_return_dist = _dist_to
+	# If the two actors line up in the view, ease around to a three-quarter angle.
+	# Keep the player's chosen map rotation independent of the temporary offset.
+	var axis := (b - a).rotated(Vector3.UP, -_yaw_to)
+	var side := -1.0 if axis.x * axis.z > 0.001 else 1.0
+	_focus_yaw = side * maxf(0.0, deg_to_rad(30.0) - atan2(absf(axis.x), absf(axis.z))) if absf(axis.z) > 0.1 else 0.0
 	var span := a.distance_to(b)
 	_focus_pitch = deg_to_rad(lerpf(40.0, 50.0, smoothstep(2.0, 8.0, span)))
 	look((a + b) * 0.5 + Vector3.UP * 1.1, clampf(8.2 + span * 1.38, 11.5, 24.0))
 
 func end_action() -> void:
+	_focus_yaw = 0.0
 	_focus_pitch = deg_to_rad(50.0)
 	look(Vector3(target.x, 0, target.z), _return_dist)
 
@@ -61,7 +68,7 @@ func shake(amount: float) -> void:
 	_trauma = minf(1.0, _trauma + amount)
 
 func _process(delta: float) -> void:
-	yaw = lerpf(yaw, _yaw_to, 1.0 - exp(-12.0 * delta))
+	yaw = lerpf(yaw, _yaw_to + _focus_yaw, 1.0 - exp(-9.0 * delta))
 	if is_instance_valid(follow):
 		look(follow.position)
 	var k := 1.0 - exp(-slow * delta)

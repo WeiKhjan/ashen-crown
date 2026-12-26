@@ -124,11 +124,17 @@ static func library() -> AnimationLibrary:
 			if _lib.has_animation(n):
 				continue
 			var a: Animation = sap.get_animation(n).duplicate(true)
+			var short := n.trim_suffix("_Loop")
 			var turn := Quaternion(Vector3(0, 0, 1), deg_to_rad(TURN.get(n, 0.0)))
 			for t in a.get_track_count():
 				var path_s := str(a.track_get_path(t))
 				var pelvis := path_s.ends_with(":pelvis") and TURN.has(n)
-				if TURN.has(n) and path_s.ends_with(":hand_r") and a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+				# Lift the gaze in the two resting poses while retaining the recorded head motion.
+				if short in ["Idle", "Sword_Idle"] and path_s.ends_with(":Head") and a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+					var lift := Quaternion(Vector3.RIGHT, -0.44 if short == "Sword_Idle" else -0.14)
+					for i in a.track_get_key_count(t):
+						a.track_set_key_value(t, i, a.track_get_key_value(t, i) * lift)
+				elif TURN.has(n) and path_s.ends_with(":hand_r") and a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
 					for i in a.track_get_key_count(t):
 						var q: Quaternion = a.track_get_key_value(t, i)
 						a.track_set_key_value(t, i, q * Quaternion(Vector3.UP, PI * 0.5))
@@ -141,7 +147,6 @@ static func library() -> AnimationLibrary:
 						a.track_set_key_value(t, i, turn * a.track_get_key_value(t, i))
 				elif a.track_get_type(t) == Animation.TYPE_SCALE_3D:
 					a.track_set_enabled(t, false)
-			var short := n.trim_suffix("_Loop")
 			if n.ends_with("_Loop") or short in LOOPS:
 				a.loop_mode = Animation.LOOP_LINEAR
 			_lib.add_animation(short, a)
@@ -250,6 +255,14 @@ static func _complexion(root: Node3D, body: MeshInstance3D, base: Dictionary, lo
 		eyes.skin = s
 		if look.has("eye_glow"):
 			eyes.material_override = mat(look["eye_glow"], "glow")
+		else:
+			if not base.has("eye_mat"):
+				var paint := eyes.mesh.surface_get_material(0) as BaseMaterial3D
+				var m := ShaderMaterial.new()
+				m.shader = preload("res://shaders/eyes.gdshader")
+				m.set_shader_parameter("eye_map", paint.albedo_texture)
+				base["eye_mat"] = m
+			eyes.material_override = base["eye_mat"]
 
 # ---------------------------------------------------------------- the fattened body
 ## Everything measured from one body, once: the chubby vertices, smoothed for clothes, the
@@ -304,9 +317,9 @@ static func _head_warp(p: Vector3, eye: Vector3) -> Vector3:
 	var ax := absf(p.x)
 	if p.z > 0.02:
 		var d := Vector2(ax - eye.x, p.y - eye.y)
-		var g := 0.42 * exp(-d.length_squared() / (0.025 * 0.025))
+		var g := 0.65 * exp(-d.length_squared() / (0.025 * 0.025))
 		ax += d.x * g
-		p.y += d.y * g
+		p.y += d.y * g * 1.28
 		p.z += 0.10 * g * maxf(0.0, p.z - 0.05)
 	var c := exp(-Vector3(ax - 0.05, p.y - eye.y + 0.05, p.z - 0.05).length_squared() / (0.036 * 0.036))
 	ax += 0.016 * c

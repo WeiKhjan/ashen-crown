@@ -9,8 +9,9 @@ float mote(vec2 uv, float seed) {
 	return smoothstep(0.45, 1.0, h) * (0.3 * (1.0 - smoothstep(0.0, 0.09, d)) + 1.0 - smoothstep(0.004, 0.024, d));
 }
 void fragment() {
-	float shade = (1.0 - smoothstep(0.04, 0.54, UV.x)) * 0.95;
+	float shade = (1.0 - smoothstep(0.12, 0.50, UV.x)) * 0.95;
 	shade += (1.0 - shade) * smoothstep(0.32, 0.72, length((UV - vec2(0.66, 0.47)) * vec2(1.0, 1.14))) * 0.82;
+	shade = mix(shade, 0.8, smoothstep(0.8, 1.08, UV.y));
 	vec2 world = UV * vec2(10.0, 6.0);
 	world.x += 0.13 * sin(2.0 * world.y + TIME * 0.55);
 	float ash = mote(world + TIME * vec2(0.09, 0.24), 1.2) + 0.6 * mote(world * 1.55 + TIME * vec2(0.11, 0.18), 2.7);
