@@ -23,14 +23,19 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = Hud.make_theme()
 	layer.add_child(root)
+	Device.fit(root)
+	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
 	var shade := ColorRect.new()
 	var wash := ShaderMaterial.new()
 	wash.shader = preload("res://shaders/frontispiece.gdshader")
 	shade.material = wash
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.offset_left = -200
+	shade.offset_top = -200
+	shade.offset_right = 200
+	shade.offset_bottom = 200
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(shade)
 	var col := VBoxContainer.new()
@@ -76,7 +81,7 @@ func _ready() -> void:
 		Save.opts["easy"] = not Save.opts.get("easy", false)
 		show.call())
 	col.add_child(easy)
-	if not OS.has_feature("web"):
+	if not OS.has_feature("web") and not OS.has_feature("ios"):
 		var q := Hud.button("离开", 240)
 		q.pressed.connect(func() -> void: get_tree().quit())
 		col.add_child(q)

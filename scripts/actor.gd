@@ -207,6 +207,12 @@ func _action(clip: String, contact: float, speed: float) -> Array:
 	ap.queue(_rest)
 	return [contact / speed, total]
 
+## Throw what is in the hand: a knife at someone out of reach.
+func hurl() -> Array:
+	var total := play("OverhandThrow", 1.2)
+	ap.queue("Idle")
+	return [float(Chibi.IMPACT["OverhandThrow"]) / 1.2, total]
+
 func cast() -> Array:
 	return _action("Spell_Simple_Shoot", Chibi.IMPACT["Spell_Simple_Shoot"], 1.0)
 

@@ -6,12 +6,33 @@ load = lambda f: json.load(open(os.path.join(root, f), encoding='utf8'))
 terrain, classes, skills, items, heroes, npcs = (load(f + '.json') for f in ['terrain', 'classes', 'skills', 'items', 'heroes', 'npcs'])
 errs = []
 def err(where, msg): errs.append(f'{where}: {msg}')
+paths = load('paths.json')
 for cid, c in classes.items():
-    for lst in [c.get('skills', [])] + ([c['alt']['skills']] if 'alt' in c else []):
+    lists = [c.get('skills', [])]
+    if cid in paths:
+        if sorted(paths[cid]) != ['a', 'aa', 'ab', 'b', 'ba', 'bb']: err(cid, 'needs the paths a, b, aa, ab, ba, bb')
+        for p, n in paths[cid].items():
+            lists.append(n['skills'])
+            if not n.get('name') or not n.get('desc') or not n.get('promo') or not n.get('growth'): err(cid, f'path {p} is incomplete')
+    for lst in lists:
         for lv, sk in lst:
             if sk not in skills: err(cid, f'unknown skill {sk}')
+# With the unluckiest level-ups, a hero can still pay for every skill the moment it is learned.
+for cid, tree in paths.items():
+    c = classes[cid]
+    if cid not in {h['cls'] for h in heroes.values()}: continue
+    for way in ['aa', 'ab', 'ba', 'bb']:
+        nodes = [tree[way[0]], tree[way]]
+        for lv, sk in c['skills'] + nodes[0]['skills'] + nodes[1]['skills']:
+            mp = c['base']['mp']
+            for l in range(2, lv + 1):
+                rank = sum(l > t['lv'] for t in c['tiers'][1:])   # growth of the rank held before this level
+                mp += int(([c] + nodes)[rank]['growth']['mp'])
+            mp += sum(n['promo'].get('mp', 0) for n, t in zip(nodes, c['tiers'][1:]) if lv >= t['lv'])
+            if sk in skills and skills[sk]['mp'] > mp: err(cid, f"{way}: {sk} costs {skills[sk]['mp']} MP at level {lv}, an unlucky hero has {mp}")
 for hid, h in heroes.items():
     if h['cls'] not in classes: err(hid, 'unknown class')
+    if h['cls'] not in paths: err(hid, 'class has no promotion tree')
     for k in ['weapon', 'armor']:
         if h.get(k) and h[k] not in items: err(hid, f'unknown item {h[k]}')
 def walkable(t, mv='foot'): return terrain[t]['cost'][mv] < 99

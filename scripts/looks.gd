@@ -20,11 +20,12 @@ const DUKE := Color("6b1f1d")
 const SOOT := Color("26242a")
 const ALLY := Color("4f5f3c")
 
-## cls_id: a key of data/classes.json. tier: 0, 1, 2. path: "a" or "b". team: "player", "ally" or "enemy".
+## cls_id: a key of data/classes.json. tier: 0, 1, 2. path: the promotions taken ("a", "b", "aa", "ab", "ba", "bb"). team: "player", "ally" or "enemy".
 ## extra: overrides from the data files; colours are hex strings without "#".
 static func build(cls_id: String, tier: int, path: String, team: String, extra: Dictionary, weapon_kind: String) -> Dictionary:
 	tier = clampi(tier, 0, 2)
-	var b := path == "b" and tier > 0
+	var b := path.begins_with("b") and tier > 0
+	var turn := path.substr(0, 2) if tier == 2 else ""
 	var cloth := Color("4b5568")
 	if team == "ally":
 		cloth = ALLY
@@ -39,17 +40,17 @@ static func build(cls_id: String, tier: int, path: String, team: String, extra: 
 		"guard":
 			look = _halberdier(tier, cloth) if b else _guard(tier, cloth)
 		"lancer":
-			look = _lancer(tier, cloth)
+			look = _oathknight(tier, cloth) if b else _lancer(tier, cloth)
 		"archer":
 			look = _crossbow(tier, cloth) if b else _ranger(tier, cloth)
 		"fighter":
-			look = _fighter(tier, cloth)
+			look = _captain(tier, cloth) if b else _fighter(tier, cloth)
 		"mage":
 			look = _ashmage(tier, cloth) if b else _mage(tier, cloth)
 		"cleric":
-			look = _cleric(tier, cloth)
+			look = _battlesister(tier, cloth) if b else _cleric(tier, cloth)
 		"rogue":
-			look = _rogue(tier, cloth)
+			look = _thrower(tier, cloth) if b else _rogue(tier, cloth)
 		"bandit":
 			look = _bandit(tier, cloth if extra.has("color") or team == "ally" else Color("55432f"))
 		"soldier":
@@ -68,18 +69,22 @@ static func build(cls_id: String, tier: int, path: String, team: String, extra: 
 			look = _warlord(tier, cloth)
 		_:
 			look = _knight(0, cloth)
+	if turn.ends_with("b"):
+		look.merge(_other(cls_id, turn, cloth), true)
 	if weapon_kind != "":
 		look["weapon"] = _arm(cls_id, tier, b, weapon_kind)
 	if not look.has("hair"):
 		look["hair"] = Color("3b2a1d")
 	# What the character's own data says goes over the uniform.
 	for k in ["female", "beard", "hair_style", "helm", "size"]:
+		if k == "helm" and (cls_id == "rogue" and b or turn.ends_with("b")):
+			continue   # these promotions change what is on the head
 		if extra.has(k):
 			look[k] = extra[k]
 	for k in ["hair", "helm_color", "cape", "fur", "skin"]:
 		if extra.has(k):
 			look[k] = Color(str(extra[k]))
-	if extra.has("helm") and not extra.has("helm_color"):
+	if extra.has("helm") and look.get("helm", "") == extra["helm"] and not extra.has("helm_color"):
 		match str(extra["helm"]):
 			"circlet", "crown":
 				look["helm_color"] = GILT
@@ -329,3 +334,90 @@ static func _warlord(_t: int, c: Color) -> Dictionary:
 	return {"torso": [iron, "plate"], "arms": [MAIL.darkened(0.35), "mail"], "forearms": [iron, "plate"], "hands": [iron, "plate"], "legs": [iron, "plate"], "feet": [iron, "plate"],
 		"underskirt": [MAIL.darkened(0.35), "mail", 0.5], "tabard": [c.lerp(DUKE, 0.35), "cloth", 0.6], "hem": BRASS, "belt": DARK_HIDE, "buckle": GILT, "trim": BRASS, "bracers": [iron, "plate"], "pauldrons": iron, "knees": iron,
 		"gorget": [iron, "plate"], "cape": DUKE, "cape_len": 0.92, "fur": BEAR, "fur_size": 1.25, "size": 1.1, "blade": Color("b9bec6")}
+
+# ---------------------------------------------------------------- the second branch of four classes
+## Elinor's armoured order: a white tabard over mail.
+static func _battlesister(t: int, c: Color) -> Dictionary:
+	var blue := Color("4b5f78")
+	if t == 1:
+		return {"torso": [MAIL, "mail"], "arms": [MAIL, "mail"], "forearms": [MAIL, "mail"], "hands": [HIDE, "leather"], "legs": [MAIL, "mail"], "feet": [DARK_HIDE, "leather"],
+			"underskirt": [MAIL, "mail", 0.5], "tabard": [c, "cloth", 0.66], "hem": BRASS, "belt": DARK_HIDE, "buckle": BRASS, "trim": BRASS, "bracers": [STEEL, "plate"], "pauldrons": STEEL,
+			"gorget": [MAIL, "mail"], "cape": blue, "cape_len": 0.7, "helm": "circlet", "helm_color": BRASS, "glow": Color("ffe9a8")}
+	return {"torso": [STEEL, "plate"], "arms": [MAIL, "mail"], "forearms": [STEEL, "plate"], "hands": [STEEL, "plate"], "legs": [STEEL, "plate"], "feet": [STEEL, "plate"],
+		"underskirt": [MAIL, "mail", 0.52], "tabard": [Color("7c2a2a"), "cloth", 0.72], "hem": GILT, "belt": DARK_HIDE, "buckle": GILT, "trim": GILT, "bracers": [GILT, "gold"], "pauldrons": Color("b4bac0"), "knees": STEEL,
+		"gorget": [STEEL, "plate"], "cape": c, "cape_len": 0.92, "fur": SNOW, "helm": "circlet", "helm_color": GILT, "glow": Color("fff0b8")}
+
+## Bruno in command: a brigandine, a sash of the company's colour, a proper cloak.
+static func _captain(t: int, c: Color) -> Dictionary:
+	if t == 1:
+		return {"torso": [DARK_HIDE, "scale"], "arms": [c, "quilt"], "forearms": [c, "quilt"], "hands": [HIDE, "leather"], "legs": [WOOL, "quilt"], "feet": [DARK_HIDE, "leather"],
+			"underskirt": [MAIL, "mail", 0.42], "skirt": [c, "quilt", 0.3], "hem": BRASS, "belt": HIDE, "strap": c, "buckle": BRASS, "bracers": [OLD_STEEL, "plate"], "pauldrons": OLD_STEEL, "pauldron_side": "l",
+			"gorget": [MAIL, "mail"], "cape": _dim(c), "cape_len": 0.62, "pouch": TAN}
+	return {"torso": [OLD_STEEL, "plate"], "arms": [MAIL, "mail"], "forearms": [OLD_STEEL, "plate"], "hands": [OLD_STEEL, "plate"], "legs": [MAIL, "mail"], "feet": [OLD_STEEL, "plate"],
+		"underskirt": [MAIL, "mail", 0.48], "tabard": [c, "cloth", 0.56], "hem": GILT, "belt": DARK_HIDE, "strap": GILT, "buckle": GILT, "trim": GILT, "bracers": [STEEL, "plate"], "pauldrons": STEEL, "knees": STEEL,
+		"gorget": [STEEL, "plate"], "cape": c, "cape_len": 0.92, "fur": WOLF, "fur_size": 1.15}
+
+## Vera without the hood: a light jacket crossed with knife belts.
+static func _thrower(t: int, c: Color) -> Dictionary:
+	var wine := Color("5a2a34")
+	if t == 1:
+		return {"torso": [HIDE, "leather"], "arms": [wine, "cloth"], "forearms": [wine, "cloth"], "hands": [SOOT, "leather"], "legs": [SOOT, "leather"], "feet": [DARK_HIDE, "leather"],
+			"underskirt": [wine, "cloth", 0.36], "skirt": [c, "leather", 0.22], "belt": TAN, "strap": TAN, "buckle": STEEL, "bracers": [DARK_HIDE, "leather"], "pauldrons": [DARK_HIDE, "leather"], "pauldron_side": "l",
+			"cowl": [wine, "wool"], "pouch": TAN}
+	return {"torso": [c, "scale"], "arms": [wine, "quilt"], "forearms": [wine, "quilt"], "hands": [SOOT, "leather"], "legs": [SOOT, "leather"], "feet": [SOOT, "leather"],
+		"underskirt": [wine, "cloth", 0.5], "skirt": [HIDE, "leather", 0.26], "hem": BRASS, "belt": TAN, "strap": TAN, "buckle": GILT, "trim": BRASS, "bracers": [STEEL, "plate"], "pauldrons": [HIDE, "leather"],
+		"cowl": [wine, "wool"], "cape": wine, "cape_len": 0.6, "pouch": TAN, "helm": "circlet", "helm_color": BRASS}
+
+## Isolde under oath: heavier plate, white and gold.
+static func _oathknight(t: int, c: Color) -> Dictionary:
+	if t == 1:
+		return {"torso": [STEEL, "plate"], "arms": [MAIL, "mail"], "forearms": [STEEL, "plate"], "hands": [HIDE, "leather"], "legs": [MAIL, "mail"], "feet": [STEEL, "plate"],
+			"underskirt": [MAIL, "mail", 0.44], "tabard": [SNOW, "cloth", 0.52], "hem": BRASS, "belt": DARK_HIDE, "buckle": BRASS, "trim": BRASS, "bracers": [STEEL, "plate"], "pauldrons": STEEL, "knees": STEEL,
+			"gorget": [MAIL, "mail"], "cape": c, "cape_len": 0.66, "helm": "circlet", "helm_color": BRASS}
+	return {"torso": [Color("b8bec4"), "plate"], "arms": [STEEL, "plate"], "forearms": [Color("b8bec4"), "plate"], "hands": [STEEL, "plate"], "legs": [STEEL, "plate"], "feet": [Color("b8bec4"), "plate"],
+		"underskirt": [MAIL, "mail", 0.5], "tabard": [SNOW, "cloth", 0.66], "hem": GILT, "belt": DARK_HIDE, "buckle": GILT, "trim": GILT, "bracers": [GILT, "gold"], "pauldrons": [GILT, "gold"], "knees": Color("b8bec4"),
+		"gorget": [STEEL, "plate"], "cape": SNOW, "cape_len": 0.94, "fur": SNOW, "helm": "circlet", "helm_color": GILT}
+
+## Where a second promotion turns the other way: what it changes on the branch's final outfit.
+static func _other(cls: String, path: String, c: Color) -> Dictionary:
+	match cls + "/" + path:
+		"squire/ab":
+			return {"torso": [GILT, "gold"], "cape": Color("7a1c22"), "tabard": [Color("7a1c22"), "cloth", 0.6], "fur": BEAR, "fur_size": 1.1, "helm": "nasal", "helm_color": GILT, "plume": Color("7a1c22"), "shield": Color("7a1c22"), "shield_kind": "kite"}
+		"squire/bb":
+			return {"torso": [SOOT, "ember"], "cape": SOOT, "skirt": [Color("3a1a20"), "cloth", 0.55], "hem": Color("a03a20"), "trim": Color("a03a20"), "fur": Color("3a3436"), "pauldrons": BLACK_STEEL, "bracers": [BLACK_STEEL, "plate"], "eye_glow": Color("ff7a3c"), "blade": Color("ff9a5a")}
+		"guard/ab":
+			return {"torso": [OLD_STEEL, "scale"], "fur": BEAR, "fur_size": 1.35, "helm": "great", "helm_color": OLD_STEEL, "cape": Color("4a3b2d"), "tabard": [Color("5a4632"), "wool", 0.55], "shield": OLD_STEEL, "shield_kind": "round", "hem": BRASS, "size": 1.05}
+		"guard/bb":
+			return {"torso": [SOOT, "leather"], "arms": [SOOT, "quilt"], "helm": "hood", "helm_color": SOOT, "skirt": [Color("4a1218"), "cloth", 0.5], "cape": Color("4a1218"), "cape_len": 0.85, "fur": Color("2b2a2e"), "hem": OLD_STEEL}
+		"cleric/ab":
+			var night := Color("27315a")
+			return {"torso": [night, "cloth"], "arms": [night, "cloth"], "forearms": [night, "cloth"], "skirt": [night, "cloth", 0.97], "tabard": [Color("c9d2ea"), "cloth", 0.84], "hem": STEEL, "cape": night.darkened(0.2), "cuffs": STEEL, "trim": STEEL,
+				"helm": "circlet", "helm_color": Color("d5deee"), "pauldrons": STEEL, "bracers": [STEEL, "plate"], "glow": Color("a8c8ff")}
+		"cleric/bb":
+			return {"tabard": [Color("d8dfe8"), "cloth", 0.6], "torso": [Color("c4ccd4"), "scale"], "helm": "nasal", "helm_color": GILT, "plume": SNOW, "cape": Color("9fb4cc"), "cape_len": 0.85, "pauldrons": [GILT, "gold"], "glow": Color("cfe6ff")}
+		"archer/ab":
+			var moss := Color("22352a")
+			return {"torso": [SOOT, "leather"], "arms": [moss, "quilt"], "forearms": [moss, "quilt"], "underskirt": [moss, "cloth", 0.55], "skirt": [SOOT, "leather", 0.28], "helm": "hood", "helm_color": moss, "cape": moss, "cape_len": 0.94, "fur": Color("3a4436"), "hem": OLD_STEEL, "trim": OLD_STEEL}
+		"archer/bb":
+			return {"torso": [HIDE, "scale"], "arms": [Color("8a5a26"), "quilt"], "forearms": [Color("8a5a26"), "quilt"], "skirt": [Color("8a5a26"), "quilt", 0.3], "helm": "circlet", "helm_color": BRASS, "cape": Color("5a3a1e"), "strap": BRASS, "pauldron_side": "l"}
+		"fighter/ab":
+			return {"torso": [Color("5a1a18"), "leather"], "arms": [_dim(HIDE, 0.2), "leather"], "forearms": [DARK_HIDE, "leather"], "skirt": [Color("5a1a18"), "wool", 0.4], "cape": Color("3a0f10"), "fur": Color("5a2a22"), "fur_size": 1.5, "pauldrons": [DARK_HIDE, "leather"], "hem": SOOT, "eye_glow": Color("ff4a3a")}
+		"fighter/bb":
+			return {"torso": [Color("6a625a"), "scale"], "tabard": [Color("5e5140"), "wool", 0.5], "helm": "great", "helm_color": Color("6a625a"), "cape": Color("4a4238"), "cape_len": 0.6, "fur": BEAR, "fur_size": 1.4, "pauldrons": Color("7a7066"), "size": 1.08}
+		"mage/ab":
+			var ice := Color("6f97b8")
+			return {"torso": [ice, "cloth"], "arms": [ice, "cloth"], "forearms": [ice, "cloth"], "skirt": [ice, "cloth", 0.95], "tabard": [Color("e6eef4"), "cloth", 0.84], "cape": Color("dfe9f0"), "fur": SNOW, "fur_size": 1.2, "helm": "circlet", "helm_color": Color("cfe6f5"), "hem": STEEL, "trim": STEEL, "cuffs": STEEL, "bracers": [STEEL, "plate"], "glow": Color("8fe0ff")}
+		"mage/bb":
+			var plum := Color("3a1f4a")
+			return {"torso": [plum, "cloth"], "arms": [plum, "cloth"], "skirt": [plum, "cloth", 0.95], "tabard": [Color("1c1424"), "cloth", 0.84], "cape": Color("1c1424"), "hem": Color("8a5ab0"), "buckle": Color("8a5ab0"), "helm": "hood", "helm_color": plum, "pauldrons": [plum, "leather"], "glow": Color("c070ff"), "eye_glow": Color("c890ff")}
+		"rogue/ab":
+			var toxin := Color("3d4a24")
+			return {"torso": [toxin, "leather"], "arms": [toxin, "quilt"], "underskirt": [toxin, "cloth", 0.5], "cape": Color("2a331a"), "helm": "hood", "helm_color": Color("2a331a"), "fur": Color("4a4a34"), "pouch": Color("7a8a3a"), "bracers": [HIDE, "leather"]}
+		"rogue/bb":
+			return {"torso": [DARK_HIDE, "leather"], "arms": [LINEN, "cloth"], "forearms": [LINEN, "cloth"], "skirt": [HIDE, "leather", 0.5], "underskirt": [WOOL, "cloth", 0.4], "cowl": [Color("8a3a24"), "wool"], "cape": Color("4a3524"), "cape_len": 0.92, "helm": "hood", "helm_color": Color("5a4028"), "fur": WOLF, "pauldrons": STEEL, "pauldron_side": "l"}
+		"lancer/ab":
+			var storm := Color("2c3e66")
+			return {"torso": [Color("6c7684"), "scale"], "tabard": [storm, "cloth", 0.58], "cape": storm, "helm": "sallet", "helm_color": Color("6c7684"), "plume": Color("5a9cf0"), "fur": WOLF, "pauldrons": Color("6c7684"), "hem": STEEL}
+		"lancer/bb":
+			return {"torso": [OLD_STEEL, "plate"], "tabard": [Color("8fa9bf"), "wool", 0.6], "cape": Color("55697c"), "fur": BEAR.lightened(0.45), "fur_size": 1.5, "helm": "hood", "helm_color": Color("6d8296"), "pauldrons": STEEL, "bracers": [STEEL, "plate"], "hem": STEEL, "trim": STEEL}
+	return {}

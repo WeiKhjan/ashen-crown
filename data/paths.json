@@ -1,0 +1,66 @@
+{
+  "squire": {
+    "a": {"name": "骑士", "desc": "持盾的正统骑士，攻守兼备。", "growth": {"hp": 3.2, "mp": 0.8, "atk": 1.5, "def": 1.3, "mag": 0.4, "spd": 1.1}, "promo": {"hp": 6, "mp": 4, "atk": 2, "mag": 1, "spd": 1, "def": 3}, "skills": [[7, "shieldBash"], [10, "brace"]]},
+    "aa": {"name": "圣骑士", "desc": "圣光加身，克制灰烬，还能救治同伴。", "growth": {"hp": 3.2, "mp": 0.8, "atk": 1.5, "def": 1.5, "mag": 0.7, "spd": 1.1}, "promo": {"hp": 7, "mp": 6, "atk": 3, "mag": 3, "spd": 1, "def": 3}, "skills": [[13, "holyBlade"], [16, "layHands"]]},
+    "ab": {"name": "近卫统领", "desc": "王座前的旗帜，守护整支队伍。", "growth": {"hp": 4.0, "mp": 0.8, "atk": 1.5, "def": 1.7, "mag": 0.4, "spd": 1.1}, "promo": {"hp": 10, "mp": 4, "atk": 2, "mag": 0, "spd": 0, "def": 5}, "skills": [[13, "kingsGuard"], [16, "crossSlash"]], "regen": 5},
+    "b": {"name": "剑客", "desc": "舍弃盾牌，以速度与暴击取胜。", "growth": {"hp": 2.9, "mp": 0.8, "atk": 1.7, "def": 0.8, "mag": 0.4, "spd": 1.5}, "promo": {"hp": 4, "mp": 4, "atk": 3, "mag": 1, "spd": 3, "def": 1}, "skills": [[7, "quickDraw"], [10, "windCutter"]], "crit": 5},
+    "ba": {"name": "剑圣", "desc": "剑术的极致，一剑决胜。", "growth": {"hp": 2.9, "mp": 0.8, "atk": 2.0, "def": 0.8, "mag": 0.4, "spd": 1.9}, "promo": {"hp": 5, "mp": 4, "atk": 4, "mag": 0, "spd": 4, "def": 1}, "skills": [[13, "moonCut"], [16, "bladeStorm"]], "crit": 12},
+    "bb": {"name": "魔剑士", "desc": "以禁忌之力缠绕剑锋，汲取敌人的生命。", "growth": {"hp": 3.3, "mp": 0.8, "atk": 1.9, "def": 0.8, "mag": 0.9, "spd": 1.5}, "promo": {"hp": 7, "mp": 6, "atk": 4, "mag": 4, "spd": 1, "def": 2}, "skills": [[13, "flameBlade"], [16, "soulDrain"]], "crit": 5}
+  },
+  "guard": {
+    "a": {"name": "重装骑士", "desc": "不可逾越的盾墙，吸引并削弱敌人。", "growth": {"hp": 4.0, "mp": 0.7, "atk": 1.4, "def": 1.7, "mag": 0.2, "spd": 0.7}, "promo": {"hp": 8, "mp": 4, "atk": 2, "mag": 0, "spd": 0, "def": 5}, "skills": [[7, "taunt"], [10, "ironWall"]]},
+    "aa": {"name": "王国之盾", "desc": "立于阵前，伤势自愈，万军难撼。", "growth": {"hp": 4.8, "mp": 0.7, "atk": 1.4, "def": 2.2, "mag": 0.2, "spd": 0.7}, "promo": {"hp": 12, "mp": 4, "atk": 2, "mag": 0, "spd": 0, "def": 6}, "skills": [[13, "unbreakable"], [16, "pierce"]], "regen": 8},
+    "ab": {"name": "撼城者", "desc": "以盾为锤，把敌阵撞得人仰马翻。", "growth": {"hp": 4.0, "mp": 0.7, "atk": 1.8, "def": 1.9, "mag": 0.2, "spd": 0.7}, "promo": {"hp": 9, "mp": 5, "atk": 5, "mag": 0, "spd": 1, "def": 3}, "skills": [[13, "wallCrash"], [16, "shieldBash"]], "mov": 5},
+    "b": {"name": "戟兵", "desc": "卸下重盾，改持长戟，攻势凌厉。", "growth": {"hp": 3.6, "mp": 0.7, "atk": 1.8, "def": 1.0, "mag": 0.2, "spd": 0.9}, "promo": {"hp": 6, "mp": 4, "atk": 4, "mag": 0, "spd": 2, "def": 1}, "skills": [[7, "sweep"], [10, "skewer"]]},
+    "ba": {"name": "破阵将", "desc": "一人一戟，冲散整片敌阵。", "growth": {"hp": 4.1, "mp": 0.7, "atk": 2.1, "def": 1.0, "mag": 0.2, "spd": 0.9}, "promo": {"hp": 9, "mp": 5, "atk": 4, "mag": 0, "spd": 2, "def": 3}, "skills": [[13, "lineBreaker"], [16, "rally"]], "mov": 5},
+    "bb": {"name": "处刑官", "desc": "专取首级的沉默戟手，暴击骇人。", "growth": {"hp": 3.6, "mp": 0.7, "atk": 2.3, "def": 1.0, "mag": 0.2, "spd": 1.1}, "promo": {"hp": 6, "mp": 5, "atk": 6, "mag": 0, "spd": 3, "def": 1}, "skills": [[13, "execute"], [16, "taunt"]], "crit": 15}
+  },
+  "cleric": {
+    "a": {"name": "神官", "desc": "专精治愈与祝福，全队的支柱。", "growth": {"hp": 2.4, "mp": 2.3, "atk": 0.5, "def": 0.7, "mag": 1.7, "spd": 1.0}, "promo": {"hp": 4, "mp": 8, "atk": 0, "mag": 3, "spd": 1, "def": 2}, "skills": [[7, "bless"], [8, "purify"], [10, "greatHeal"]]},
+    "aa": {"name": "圣女", "desc": "展开圣域，大范围治愈同伴。", "growth": {"hp": 2.4, "mp": 2.7, "atk": 0.5, "def": 0.7, "mag": 2.0, "spd": 1.0}, "promo": {"hp": 5, "mp": 10, "atk": 0, "mag": 4, "spd": 1, "def": 3}, "skills": [[13, "sanctuary"], [16, "judgement"]], "regen": 5},
+    "ab": {"name": "星辰祭司", "desc": "聆听星辰，以星光退敌，助同伴疾行。", "growth": {"hp": 2.4, "mp": 2.3, "atk": 0.5, "def": 0.7, "mag": 2.2, "spd": 1.2}, "promo": {"hp": 3, "mp": 10, "atk": 0, "mag": 6, "spd": 2, "def": 1}, "skills": [[13, "starlight"], [15, "swiftPrayer"]]},
+    "b": {"name": "战斗修女", "desc": "披甲执锤，走上前线的修女。", "growth": {"hp": 3.2, "mp": 1.6, "atk": 1.5, "def": 1.1, "mag": 1.2, "spd": 1.0}, "promo": {"hp": 8, "mp": 4, "atk": 5, "mag": 1, "spd": 1, "def": 4}, "skills": [[7, "holyHammer"], [10, "zeal"]]},
+    "ba": {"name": "审判官", "desc": "以圣光裁决罪人，灰烬的天敌。", "growth": {"hp": 3.2, "mp": 1.6, "atk": 1.8, "def": 1.1, "mag": 1.6, "spd": 1.0}, "promo": {"hp": 6, "mp": 8, "atk": 4, "mag": 4, "spd": 1, "def": 3}, "skills": [[13, "judgement"], [16, "purify"]]},
+    "bb": {"name": "女武神", "desc": "疾如羽翼，战场上最先抵达的身影。", "growth": {"hp": 3.2, "mp": 1.6, "atk": 2.1, "def": 1.1, "mag": 1.2, "spd": 1.5}, "promo": {"hp": 6, "mp": 5, "atk": 6, "mag": 1, "spd": 4, "def": 2}, "skills": [[13, "valkyrie"], [16, "bless"]], "mov": 6}
+  },
+  "archer": {
+    "a": {"name": "游侠", "desc": "轻装疾行，以精准的箭术牵制敌人。", "growth": {"hp": 2.6, "mp": 0.7, "atk": 1.5, "def": 0.6, "mag": 0.3, "spd": 1.6}, "promo": {"hp": 4, "mp": 4, "atk": 3, "mag": 1, "spd": 2, "def": 1}, "skills": [[7, "pinShot"], [10, "hawkEye"]], "range": [2, 3]},
+    "aa": {"name": "神射手", "desc": "百步穿杨，箭如流星。", "growth": {"hp": 2.6, "mp": 0.7, "atk": 1.9, "def": 0.6, "mag": 0.3, "spd": 1.6}, "promo": {"hp": 4, "mp": 6, "atk": 5, "mag": 0, "spd": 2, "def": 1}, "skills": [[13, "starfall"]], "range": [2, 4], "crit": 10},
+    "ab": {"name": "影林行者", "desc": "与林影同行的猎手，来去无踪，箭上淬毒。", "growth": {"hp": 2.6, "mp": 0.7, "atk": 1.5, "def": 0.6, "mag": 0.3, "spd": 2.1}, "promo": {"hp": 5, "mp": 5, "atk": 3, "mag": 1, "spd": 4, "def": 2}, "skills": [[13, "poisonRain"]], "range": [2, 3], "mov": 6, "avoid": 20},
+    "b": {"name": "弩手", "desc": "改用重弩，射程更远，但出手沉重。", "growth": {"hp": 2.9, "mp": 0.7, "atk": 1.8, "def": 0.9, "mag": 0.3, "spd": 0.9}, "promo": {"hp": 6, "mp": 4, "atk": 4, "mag": 0, "spd": 0, "def": 2}, "skills": [[7, "armorBolt"], [10, "caltrop"]], "range": [2, 4]},
+    "ba": {"name": "攻城弩手", "desc": "扛着攻城重弩，一矢贯穿整列敌人。", "growth": {"hp": 2.9, "mp": 0.7, "atk": 2.3, "def": 1.1, "mag": 0.3, "spd": 0.9}, "promo": {"hp": 7, "mp": 5, "atk": 6, "mag": 0, "spd": 0, "def": 3}, "skills": [[13, "siegeBolt"]], "range": [2, 5]},
+    "bb": {"name": "连弩手", "desc": "近身也不惧的速射手，暴击如雨。", "growth": {"hp": 2.9, "mp": 0.7, "atk": 2.0, "def": 0.9, "mag": 0.3, "spd": 1.5}, "promo": {"hp": 5, "mp": 6, "atk": 4, "mag": 0, "spd": 4, "def": 2}, "skills": [[13, "rapidBolts"]], "range": [1, 3], "crit": 12}
+  },
+  "fighter": {
+    "a": {"name": "狂战士", "desc": "越战越勇，以血养战。", "growth": {"hp": 3.8, "mp": 0.7, "atk": 2.1, "def": 0.7, "mag": 0.1, "spd": 0.9}, "promo": {"hp": 8, "mp": 5, "atk": 4, "mag": 0, "spd": 1, "def": 1}, "skills": [[7, "bloodlust"], [10, "earthSplit"]]},
+    "aa": {"name": "战争领主", "desc": "毁灭性的一击，无人能挡。", "growth": {"hp": 3.8, "mp": 0.7, "atk": 2.6, "def": 0.9, "mag": 0.1, "spd": 0.9}, "promo": {"hp": 10, "mp": 6, "atk": 6, "mag": 0, "spd": 1, "def": 2}, "skills": [[13, "frenzy"]], "crit": 10},
+    "ab": {"name": "血狂战鬼", "desc": "鲜血淋漓，却怎么也倒不下去。", "growth": {"hp": 4.8, "mp": 0.7, "atk": 2.3, "def": 0.7, "mag": 0.1, "spd": 0.9}, "promo": {"hp": 16, "mp": 6, "atk": 4, "mag": 0, "spd": 2, "def": 0}, "skills": [[13, "bloodStorm"]], "regen": 10},
+    "b": {"name": "佣兵队长", "desc": "懂得指挥的老练佣兵，带动全队。", "growth": {"hp": 3.8, "mp": 0.7, "atk": 1.8, "def": 1.1, "mag": 0.1, "spd": 1.0}, "promo": {"hp": 7, "mp": 5, "atk": 2, "mag": 0, "spd": 2, "def": 3}, "skills": [[7, "ironOrder"], [10, "sunder"]]},
+    "ba": {"name": "铁血统帅", "desc": "号角一响，全军奋起。", "growth": {"hp": 3.8, "mp": 0.7, "atk": 2.0, "def": 1.4, "mag": 0.1, "spd": 1.0}, "promo": {"hp": 9, "mp": 7, "atk": 4, "mag": 0, "spd": 2, "def": 4}, "skills": [[13, "lastHorn"]], "mov": 6},
+    "bb": {"name": "碎岩者", "desc": "抡起巨斧，让大地为之崩裂。", "growth": {"hp": 4.4, "mp": 0.7, "atk": 2.2, "def": 1.1, "mag": 0.1, "spd": 0.8}, "promo": {"hp": 12, "mp": 7, "atk": 5, "mag": 0, "spd": 0, "def": 4}, "skills": [[13, "avalanche"]]}
+  },
+  "mage": {
+    "a": {"name": "魔导士", "desc": "正统的元素法师，火与雷的力量。", "growth": {"hp": 2.2, "mp": 2.2, "atk": 0.3, "def": 0.5, "mag": 1.8, "spd": 1.0}, "promo": {"hp": 3, "mp": 8, "atk": 0, "mag": 4, "spd": 1, "def": 1}, "skills": [[7, "fireball"], [10, "thunder"]]},
+    "aa": {"name": "大法师", "desc": "召来陨星，焚尽战场。", "growth": {"hp": 2.2, "mp": 2.5, "atk": 0.3, "def": 0.5, "mag": 2.1, "spd": 1.0}, "promo": {"hp": 3, "mp": 12, "atk": 0, "mag": 6, "spd": 1, "def": 1}, "skills": [[13, "meteor"]]},
+    "ab": {"name": "冰霜术士", "desc": "冰封大片区域，掌控战局。", "growth": {"hp": 2.2, "mp": 2.2, "atk": 0.3, "def": 0.8, "mag": 1.9, "spd": 1.0}, "promo": {"hp": 5, "mp": 12, "atk": 0, "mag": 4, "spd": 1, "def": 3}, "skills": [[13, "blizzard"], [16, "absoluteZero"]]},
+    "b": {"name": "咒术师", "desc": "钻研禁忌的灰烬咒术，擅长削弱与诅咒。", "growth": {"hp": 2.4, "mp": 2.4, "atk": 0.3, "def": 0.5, "mag": 1.7, "spd": 1.1}, "promo": {"hp": 4, "mp": 10, "atk": 0, "mag": 3, "spd": 2, "def": 2}, "skills": [[7, "weaken"], [10, "ashCurse"]]},
+    "ba": {"name": "灰烬贤者", "desc": "驾驭虚空的长枪，贯穿一线。", "growth": {"hp": 2.4, "mp": 2.4, "atk": 0.3, "def": 0.5, "mag": 2.0, "spd": 1.1}, "promo": {"hp": 4, "mp": 12, "atk": 0, "mag": 5, "spd": 1, "def": 2}, "skills": [[13, "voidLance"]]},
+    "bb": {"name": "梦魇术士", "desc": "令敌人沉睡，再吞噬其梦境。", "growth": {"hp": 2.8, "mp": 2.4, "atk": 0.3, "def": 0.5, "mag": 1.7, "spd": 1.4}, "promo": {"hp": 6, "mp": 12, "atk": 0, "mag": 4, "spd": 3, "def": 1}, "skills": [[13, "slumber"], [16, "nightmare"]]}
+  },
+  "rogue": {
+    "a": {"name": "刺客", "desc": "潜行近身，一击毙命。", "growth": {"hp": 2.5, "mp": 0.7, "atk": 1.6, "def": 0.6, "mag": 0.3, "spd": 1.7}, "promo": {"hp": 4, "mp": 4, "atk": 3, "mag": 0, "spd": 3, "def": 1}, "skills": [[7, "smokeBomb"], [10, "throatCut"]], "crit": 8},
+    "aa": {"name": "影舞者", "desc": "化作残影，难以捉摸。", "growth": {"hp": 2.5, "mp": 0.7, "atk": 1.6, "def": 0.6, "mag": 0.3, "spd": 2.2}, "promo": {"hp": 4, "mp": 5, "atk": 4, "mag": 0, "spd": 5, "def": 1}, "skills": [[13, "shadowDance"]], "avoid": 20, "crit": 12},
+    "ab": {"name": "毒牙", "desc": "以百毒为刃，让一群敌人慢慢倒下。", "growth": {"hp": 3.0, "mp": 0.7, "atk": 1.6, "def": 0.9, "mag": 0.3, "spd": 1.7}, "promo": {"hp": 7, "mp": 5, "atk": 4, "mag": 2, "spd": 2, "def": 3}, "skills": [[13, "venomStorm"]], "regen": 5, "crit": 8},
+    "b": {"name": "飞刀客", "desc": "飞刀出手，两格之外取敌。", "growth": {"hp": 2.5, "mp": 0.7, "atk": 1.5, "def": 0.6, "mag": 0.3, "spd": 1.8}, "promo": {"hp": 3, "mp": 4, "atk": 3, "mag": 0, "spd": 3, "def": 1}, "skills": [[7, "knifeFan"], [10, "throatKnife"]], "range": [1, 2]},
+    "ba": {"name": "千刃", "desc": "漫天飞刀，笼罩整片战场。", "growth": {"hp": 2.5, "mp": 0.7, "atk": 1.9, "def": 0.6, "mag": 0.3, "spd": 1.8}, "promo": {"hp": 4, "mp": 6, "atk": 5, "mag": 0, "spd": 3, "def": 1}, "skills": [[13, "thousandBlades"]], "range": [1, 3]},
+    "bb": {"name": "赏金猎人", "desc": "先缚住猎物，再收取赏金。", "growth": {"hp": 3.0, "mp": 0.7, "atk": 1.7, "def": 0.9, "mag": 0.3, "spd": 1.8}, "promo": {"hp": 7, "mp": 6, "atk": 4, "mag": 0, "spd": 2, "def": 3}, "skills": [[13, "snareNet"], [16, "headhunt"]], "range": [1, 2], "mov": 7}
+  },
+  "lancer": {
+    "a": {"name": "枪骑士", "desc": "迅捷凌厉，直取要害。", "growth": {"hp": 3.0, "mp": 0.7, "atk": 1.6, "def": 0.9, "mag": 0.3, "spd": 1.4}, "promo": {"hp": 5, "mp": 4, "atk": 3, "mag": 0, "spd": 3, "def": 1}, "skills": [[7, "skewer"], [10, "hawkCry"]]},
+    "aa": {"name": "苍鹰骑士", "desc": "如苍鹰般跃起，自空中坠击。", "growth": {"hp": 3.0, "mp": 0.7, "atk": 1.9, "def": 0.9, "mag": 0.3, "spd": 1.7}, "promo": {"hp": 5, "mp": 5, "atk": 5, "mag": 0, "spd": 4, "def": 1}, "skills": [[13, "hawkDive"]], "mov": 6, "crit": 10},
+    "ab": {"name": "风暴枪骑", "desc": "枪缠雷光，贯穿整列敌人。", "growth": {"hp": 3.0, "mp": 0.7, "atk": 2.0, "def": 0.9, "mag": 0.6, "spd": 1.4}, "promo": {"hp": 6, "mp": 6, "atk": 5, "mag": 2, "spd": 2, "def": 2}, "skills": [[13, "stormLance"]]},
+    "b": {"name": "誓约骑士", "desc": "立誓守护的骑士，圣枪克制灰烬。", "growth": {"hp": 3.4, "mp": 0.7, "atk": 1.6, "def": 1.3, "mag": 0.3, "spd": 1.0}, "promo": {"hp": 8, "mp": 5, "atk": 2, "mag": 1, "spd": 0, "def": 4}, "skills": [[7, "oathGuard"], [10, "holyLance"]]},
+    "ba": {"name": "圣枪使", "desc": "投出贯天的圣枪。", "growth": {"hp": 3.4, "mp": 0.7, "atk": 2.0, "def": 1.3, "mag": 0.6, "spd": 1.0}, "promo": {"hp": 7, "mp": 6, "atk": 5, "mag": 2, "spd": 1, "def": 3}, "skills": [[13, "skyLance"]]},
+    "bb": {"name": "霜境守望者", "desc": "凛冬的守门人，寒风令敌人寸步难行。", "growth": {"hp": 4.2, "mp": 0.7, "atk": 1.6, "def": 1.7, "mag": 0.3, "spd": 1.0}, "promo": {"hp": 11, "mp": 6, "atk": 3, "mag": 1, "spd": 0, "def": 5}, "skills": [[13, "frostSweep"]], "regen": 8}
+  }
+}

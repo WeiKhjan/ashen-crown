@@ -1,0 +1,160 @@
+name: Release
+# Builds the Android APK, the Windows installer and the iOS package, and puts them on a
+# release named after packaging/VERSION. Raise that number to publish a new version.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [packaging/VERSION, .github/workflows/release.yml]
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: "4.6.3"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis > /dev/null
+          R="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSfL -o g.zip "$R/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q g.zip && sudo mv Godot_v*_linux.x86_64 /usr/local/bin/godot && rm g.zip
+      - uses: actions/cache@v4
+        id: tpl
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: templates-${{ env.GODOT_VERSION }}-1
+      - name: Export templates
+        if: steps.tpl.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o t.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          D=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p $D
+          unzip -q -j t.tpz templates/version.txt templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe \
+            templates/android_release.apk templates/android_debug.apk templates/ios.zip -d $D
+          rm t.tpz
+      - name: Android SDK paths
+        run: |
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
+      - name: Import
+        run: timeout 900 godot --headless --path . --import
+      - name: Version numbers
+        run: |
+          V=$(cat packaging/VERSION)
+          sed -i -E "s/^(version\/name|application\/short_version|application\/version)=.*/\1=\"$V\"/; s/^(application\/(file|product)_version)=.*/\1=\"$V.0\"/; s/^version\/code=.*/version\/code=$((GITHUB_RUN_NUMBER + 10))/" export_presets.cfg
+          sed -i "s/^config\/version=.*/config\/version=\"$V\"/" project.godot
+          grep -E "version" export_presets.cfg
+      - name: Export
+        env:
+          # The preview key is in the repository so that every build can update the last one.
+          # It is not a store key: a build for Google Play needs its own, kept as a secret.
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/packaging/preview.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: preview
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          V=$(cat packaging/VERSION)
+          mkdir -p build/windows build/android build/ios && touch build/.gdignore
+          godot --headless --path . --export-release Windows build/windows/AshenCrown.exe
+          godot --headless --path . --export-release Android build/android/AshenCrown.apk
+          godot --headless --path . --export-release iOS build/ios/AshenCrown.ipa
+          for f in build/windows/AshenCrown.exe build/android/AshenCrown.apk build/ios/AshenCrown.pck; do
+            [ "$(stat -c %s "$f")" -gt 50000000 ] || { echo "::error::$f is missing or too small"; exit 1; }
+          done
+          makensis -V2 -DVERSION=$V packaging/windows.nsi
+          cp build/android/AshenCrown.apk build/AshenCrown-Android.apk
+          tar -C build -czf build/ios-project.tgz ios
+          ls -la build
+      - name: Check the APK
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --verbose --print-certs build/AshenCrown-Android.apk | head -12
+          $BT/aapt2 dump badging build/AshenCrown-Android.apk | grep -E "^package|sdkVersion|targetSdk|application-label:|native-code"
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: build/AshenCrown-Windows-Setup.exe, if-no-files-found: error, retention-days: 5 }
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: build/AshenCrown-Android.apk, if-no-files-found: error, retention-days: 5 }
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-project, path: build/ios-project.tgz, if-no-files-found: error, retention-days: 5 }
+
+  # Install it the way a player would and let the installed game play itself to the end.
+  windows:
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: windows }
+      - name: Install, play, uninstall
+        shell: pwsh
+        run: |
+          Start-Process .\AshenCrown-Windows-Setup.exe -ArgumentList "/S" -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\AshenCrown\AshenCrown.exe"
+          if (!(Test-Path $exe)) { throw "not installed" }
+          $p = Start-Process $exe -ArgumentList "--headless","--log-file","$pwd\game.log","--","--auto" -PassThru
+          if (!$p.WaitForExit(600000)) { $p.Kill(); Get-Content game.log -Tail 30; throw "the game did not finish" }
+          Get-Content game.log | Select-String "FLOW|ERROR"
+          if (!(Select-String -Path game.log -Pattern "FLOW DONE" -Quiet)) { throw "the game did not reach its ending" }
+          if (Select-String -Path game.log -Pattern "SCRIPT ERROR" -Quiet) { throw "script errors" }
+          Start-Process "$env:LOCALAPPDATA\Programs\AshenCrown\Uninstall.exe" -ArgumentList "/S" -Wait
+          Start-Sleep 5
+          if (Test-Path $exe) { throw "not uninstalled" }
+
+  # Compile the Xcode project. Without an Apple developer account the package is unsigned:
+  # it has to be signed on the way to a phone (Sideloadly, AltStore, or Xcode).
+  ios:
+    needs: export
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ios-project }
+      - name: Build
+        run: |
+          set -o pipefail
+          tar xzf ios-project.tgz && cd ios
+          xcodebuild -version
+          xcodebuild -project AshenCrown.xcodeproj -scheme AshenCrown -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build | tail -40
+          APP=$(find dd/Build/Products -maxdepth 2 -name '*.app' | head -1)
+          test -n "$APP"
+          ls -la "$APP" && lipo -info "$APP/AshenCrown"
+          /usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" -c "Print CFBundleShortVersionString" -c "Print MinimumOSVersion" "$APP/Info.plist"
+          test -s "$APP/AshenCrown.pck"
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry ../AshenCrown-iOS-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: AshenCrown-iOS-unsigned.ipa, if-no-files-found: error, retention-days: 5 }
+
+  publish:
+    needs: [export, windows, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dl }
+      - name: Put the files on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="v$(cat packaging/VERSION)"
+          F="dl/windows/AshenCrown-Windows-Setup.exe dl/android/AshenCrown-Android.apk dl/ios/AshenCrown-iOS-unsigned.ipa"
+          ls -la $F
+          if gh release view "$T" > /dev/null 2>&1; then
+            gh release upload "$T" $F --clobber
+          else
+            gh release create "$T" $F --target "$GITHUB_SHA" --title "灰冠纪 $T" --notes-file packaging/NOTES.md
+          fi

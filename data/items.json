@@ -17,6 +17,8 @@
   "crystalStaff": {"name": "水晶杖", "type": "weapon", "kind": "staff", "atk": 2, "mag": 6, "price": 760},
   "sageStaff": {"name": "贤者之杖", "type": "weapon", "kind": "staff", "atk": 3, "mag": 10, "price": 1800},
   "mace": {"name": "钉头锤", "type": "weapon", "kind": "mace", "atk": 4, "mag": 2, "price": 300},
+  "morningStar": {"name": "晨星锤", "type": "weapon", "kind": "mace", "atk": 8, "mag": 3, "price": 780},
+  "judgeMace": {"name": "审判之锤", "type": "weapon", "kind": "mace", "atk": 12, "mag": 5, "price": 1700, "holy": true},
   "dirk": {"name": "匕首", "type": "weapon", "kind": "dagger", "atk": 3, "price": 200},
   "stiletto": {"name": "刺剑", "type": "weapon", "kind": "dagger", "atk": 6, "price": 680},
   "shadowFang": {"name": "影牙", "type": "weapon", "kind": "dagger", "atk": 10, "price": 1600},

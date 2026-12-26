@@ -66,5 +66,5 @@
     ["布鲁诺", "三百人的军饷，谁出？……我就问问。", "bruno"]
   ],
   "reward": {"gold": 1100, "items": ["elixir", "potion"]},
-  "shop": ["potion", "elixir", "ether", "antidote", "steelSword", "steelLance", "battleAxe", "longBow", "crystalStaff", "mace", "stiletto", "chainMail", "blessedRobe", "furCloak", "powerBand", "swiftRing", "wardCharm"]
+  "shop": ["potion", "elixir", "ether", "antidote", "steelSword", "steelLance", "battleAxe", "longBow", "crystalStaff", "mace", "morningStar", "stiletto", "chainMail", "blessedRobe", "furCloak", "powerBand", "swiftRing", "wardCharm"]
 }

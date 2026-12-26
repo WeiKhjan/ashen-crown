@@ -16,6 +16,7 @@ var _left: VBoxContainer
 var _right: VBoxContainer
 var _gold: Label
 var _shown := ""
+var _hud: Hud           # for its pop-ups only
 
 func _ready() -> void:
 	back = Backdrop.new()
@@ -31,11 +32,14 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	root = Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = Hud.make_theme()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
-	Hud.vignette(root)
+	_hud = Hud.new()
+	add_child(_hud)
+	_hud.bare()
+	Device.fit(root)
+	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
 	var next: Dictionary = DB.stages[mini(Save.stage, DB.stages.size() - 1)]
 	var head := PanelContainer.new()
 	head.position = Vector2(14, 12)
@@ -63,13 +67,17 @@ func _ready() -> void:
 	lp.position = Vector2(14, 138)
 	_left = VBoxContainer.new()
 	_left.add_theme_constant_override("separation", 6)
-	lp.add_child(_left)
+	var ls := ScrollContainer.new()
+	ls.custom_minimum_size = Vector2(266, minf(440.0, root.size.y - 124.0 - 100.0))
+	ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ls.add_child(_left)
+	lp.add_child(ls)
 	root.add_child(lp)
 	# Details, down the right.
 	var rp := PanelContainer.new()
 	Hud.pin(rp, Control.PRESET_TOP_RIGHT, -14, 12)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(450, 590)
+	sc.custom_minimum_size = Vector2(450, minf(590.0, root.size.y - 120.0))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_right = VBoxContainer.new()
 	_right.add_theme_constant_override("separation", 8)
@@ -201,6 +209,21 @@ func _figure() -> void:
 	tw.tween_property(figure, "rotation:y", 0.25, 0.4).from(-0.26)
 	Hud.reveal(_right)
 
+## Promotions still open: someone joined late, or the save is from before the tree.
+func settle_paths(auto := false) -> void:
+	for id in Save.order:
+		var u := _unit(id)
+		if not Rules.pending(u):
+			continue
+		var res := Rules.no_gains()
+		while Rules.pending(u):
+			Rules.choose_path(u, ["a", "b"][randi() % 2] if auto else await _hud.choose_path(u), res)
+		Save.party[id] = Rules.hero_record(u)
+		if not auto:
+			await _hud.level_up(u, res, "%s 晋升" % u.name)
+	Save.store()
+	_refresh()
+
 func _hero_tab() -> void:
 	var rec: Dictionary = Save.party[_who]
 	var u := _unit(_who)
@@ -219,6 +242,12 @@ func _hero_tab() -> void:
 		for s in Rules.skills_of(u):
 			sk.append("%s（MP %d）" % [DB.skills[s]["name"], int(DB.skills[s]["mp"])])
 		_right.add_child(_label("技能　" + ("　".join(sk) if not sk.is_empty() else "尚未习得"), 16))
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		_right.add_child(line)
+		var tree := Hud.button("转职路线", 150)
+		tree.pressed.connect(func() -> void: _hud.show_tree(u))
+		line.add_child(tree)
 		var i := Save.order.find(_who)
 		if i > 1:
 			var up := Hud.button("排到前面（出战顺序）", 240)
@@ -226,7 +255,7 @@ func _hero_tab() -> void:
 				Save.order.remove_at(i)
 				Save.order.insert(i - 1, _who)
 				_refresh())
-			_right.add_child(up)
+			line.add_child(up)
 	else:
 		_right.add_child(_label("更换%s" % SLOT[_slot], 18, Hud.GOLD))
 		var cur := str(rec.get(_slot, ""))

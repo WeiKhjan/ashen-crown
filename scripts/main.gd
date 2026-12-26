@@ -7,6 +7,7 @@ var _tries := 0
 
 func _ready() -> void:
 	auto = "--auto" in OS.get_cmdline_user_args()
+	Device.apply(get_window())
 	if auto:
 		Sfx.mute = true
 		_title_chosen("new")
@@ -19,8 +20,33 @@ func _swap(n: Node) -> void:
 	_screen = n
 	add_child(n)
 
+## A dark screen while a battlefield is built: phones take a few seconds over it.
+func _loading() -> void:
+	if auto:
+		return
+	if _screen:
+		_screen.queue_free()
+	var layer := CanvasLayer.new()
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.045, 0.04)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var l := Label.new()
+	l.text = "%s\n%s" % [DB.stages[Save.stage].get("chapter", ""), "行军中……"]
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_color_override("font_color", Hud.GOLD)
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.add_child(l)
+	_screen = layer
+	add_child(layer)
+	for i in 3:
+		await get_tree().process_frame
+
 func title() -> void:
 	if auto:
+		for id in Save.party: print("  %s lv%d path=%s" % [id, Save.party[id]["lv"], Save.party[id].get("path", "")])
 		print("FLOW DONE ending=%s party=%d gold=%d" % [Save.flags.get("ending", ""), Save.party.size(), Save.gold])
 		get_tree().quit()
 		return
@@ -55,6 +81,7 @@ func battle() -> void:
 		ending()
 		return
 	Save.store()
+	await _loading()
 	var b := Battle.new()
 	_swap(b)
 	b.finished.connect(_battle_done.bind(b))
@@ -104,6 +131,7 @@ func camp() -> void:
 	var c := Camp.new()
 	_swap(c)
 	c.leave.connect(_camp_left)
+	c.settle_paths(auto)
 	if auto:
 		c.auto_shop()
 		c.leave.emit.call_deferred("battle")

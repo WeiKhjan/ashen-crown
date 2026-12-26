@@ -40,10 +40,9 @@ func _rows() -> Array:
 			if heroes[id]["cls"] == c:
 				look = heroes[id]["look"]
 		var out := []
-		for t in 3:
-			out.append(_entry(c, t, "a", args.get("team", "player"), look))
-		for t in [1, 2]:
-			out.append(_entry(c, t, "b", args.get("team", "player"), look))
+		out.append(_entry(c, 0, "", args.get("team", "player"), look))
+		for p in ["a", "aa", "ab", "b", "ba", "bb"]:
+			out.append(_entry(c, p.length(), p, args.get("team", "player"), look))
 		return [out]
 	match args.get("set", "all"):
 		"heroes":

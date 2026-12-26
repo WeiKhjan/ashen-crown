@@ -120,12 +120,21 @@ func _ready() -> void:
 	answer_soon(b.hud._answer, 0, 3.0)
 	await b._gain(sera, 100)
 	check("100 experience is one level", sera.lv == lv0 + 1)
-	while sera.lv < 9:
+	while sera.lv < 6:
 		Rules.level_up(sera, b.rng)
 	answer_soon(b.hud._answer, 1, 3.0)     # branch B
 	answer_soon(b.hud._answer, 0, 9.0)     # close the level-up card
 	await b._gain(sera, 100)
-	check("level 10 promotes along the chosen branch", sera.tier == 1 and sera.path == "b")
+	check("level 7 promotes along the chosen branch", sera.tier == 1 and sera.path == "b")
+
+	while sera.lv < 12:
+		Rules.level_up(sera, b.rng)
+	check("no second choice before its level", not Rules.pending(sera))
+	answer_soon(b.hud._answer, 0, 3.0)     # then the first of branch B's two
+	answer_soon(b.hud._answer, 0, 9.0)
+	await b._gain(sera, 100)
+	check("level 13 promotes again", sera.tier == 2 and sera.path == "ba" and Rules.class_title(sera) == DB.paths["archer"]["ba"]["name"])
+	_every_path()
 
 	print("end of turn")
 	var t0 := b.turn
@@ -134,3 +143,27 @@ func _ready() -> void:
 	check("the enemy moves and a new turn begins", await until(func() -> bool: return b.turn == t0 + 1 and b.state == "idle" or b.result != "", 90.0))
 	print("ORDERS DONE fails=%d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
+
+## All 32 ways through the tree: each gives its name, a new outfit, skills and the MP to use them.
+func _every_path() -> void:
+	var bad := []
+	var names := {}
+	for id in DB.heroes:
+		for way in ["aa", "ab", "ba", "bb"]:
+			var u := Rules.unit_from_hero(Rules.new_hero(id))
+			var rng := RandomNumberGenerator.new()
+			var guard := 0
+			while (u.lv < 16 or Rules.pending(u)) and guard < 40:
+				guard += 1
+				var res := Rules.no_gains() if Rules.pending(u) else Rules.level_up(u, rng)
+				while Rules.pending(u):
+					Rules.choose_path(u, way[u.path.length()], res)
+				for s in Rules.skills_of(u):
+					if int(DB.skills[s]["mp"]) > u.mmp:
+						bad.append("%s %s cannot afford %s at %d (%d MP)" % [id, u.path, s, u.lv, u.mmp])
+			if u.path != way or Rules.skills_of(u).size() < 5:
+				bad.append("%s %s: path %s, %d skills" % [id, way, u.path, Rules.skills_of(u).size()])
+			names[Rules.class_title(u)] = true
+	for x in bad.slice(0, 12):
+		print("   ", x)
+	check("every hero can walk all four ways, with skills they can afford", bad.is_empty() and names.size() == 32)
