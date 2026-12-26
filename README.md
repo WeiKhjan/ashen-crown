@@ -17,8 +17,9 @@ European medieval world, and every fight played out right on the map — no sepa
 
 | | |
 |---|---|
-| ![Title](docs/ui_title.jpg) | ![Field](docs/s3_idle.jpg) |
-| ![Combat on the map](docs/s1_attack_2.jpg) | ![Throne hall](docs/s8_idle.jpg) |
+| ![Title](docs/ui_title.jpg) | ![Movement and terrain preview](docs/s1_move_route.jpg) |
+| ![Commands](docs/s1_move_menu.jpg) | ![Combat on the map](docs/s1_attack_2.jpg) |
+| ![Thunder strike](docs/s4_thunder.jpg) | ![Camp](docs/ui_camp.jpg) |
 
 ## Play
 
@@ -30,7 +31,7 @@ To work on the game, open the folder in **Godot 4.6** and press Play.
 
 | | |
 |---|---|
-| Click / tap a hero | select, then click a blue tile to move |
+| Click / tap a hero | select, hover a blue tile to preview the route and terrain bonuses, then click to move |
 | Menu | attack, skill, item, wait |
 | Click an enemy | see how far it can reach |
 | Drag | pan the camera |
@@ -57,9 +58,20 @@ To work on the game, open the folder in **Godot 4.6** and press Play.
 ```sh
 python3 tools/validate.py
 godot --headless --path . --import
+godot --headless --fixed-fps 60 --path . res://tests/presentation.tscn  # motion, release cues and effect cleanup
 godot --headless --path . res://tests/orders.tscn     # drives a battle through the player's controls
 godot --headless --path . res://tests/autoplay.tscn   # every stage, AI against AI
 godot --headless --path . -- --auto                    # the whole game from new game to ending
+```
+
+For a visual check with Xvfb and software Vulkan, set `VK_ICD_FILENAMES` to the
+Lavapipe ICD on your machine. The following examples capture the route, run and
+command menu, then a thunder cast. Use a skill ID from `data/skills.json` to
+inspect a specific effect.
+
+```sh
+bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=move --out=/tmp
+bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=4 --do=skill --spell=thunder --out=/tmp
 ```
 
 ## Making your own campaign

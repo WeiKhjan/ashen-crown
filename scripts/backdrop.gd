@@ -31,6 +31,15 @@ func setup(kind: String, mood: String) -> void:
 	focus = board.center() + Vector3(0, 1.0, 0)
 	_place()
 
+## Soft warm key for the cast on the non-tactical screens.
+func fill_light(at: Vector3, energy: float, reach := 6.0) -> void:
+	var key := OmniLight3D.new()
+	key.position = at
+	key.light_color = Color("ffdfae")
+	key.light_energy = energy
+	key.omni_range = reach
+	add_child(key)
+
 ## Stand a figure at a world point (x, z), facing the camera. Returns it.
 func add_figure(look: Dictionary, at: Vector2, yaw := 0.0, clip := "Idle") -> Node3D:
 	var fig := Chibi.create(look)
@@ -39,6 +48,8 @@ func add_figure(look: Dictionary, at: Vector2, yaw := 0.0, clip := "Idle") -> No
 	fig.rotation.y = yaw
 	add_child(fig)
 	var ap: AnimationPlayer = fig.find_child("AnimationPlayer", true, false)
+	if clip == "Idle" and look.get("weapon", "") in ["sword", "greatsword"]:
+		clip = "Sword_Idle"
 	if ap and ap.has_animation(clip):
 		ap.play(clip)
 		ap.seek(randf() * 1.5)

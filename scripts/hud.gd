@@ -11,19 +11,26 @@ signal back
 signal _next
 signal _answer(i: int)
 
-const INK := Color("efe6d2")
-const DIM := Color("b3a78e")
-const GOLD := Color("e2bd6a")
-const PANEL := Color(0.085, 0.075, 0.07, 0.93)
-const EDGE := Color("8f7444")
+const Insignia := preload("res://scripts/insignia.gd")
+const Gauge := preload("res://scripts/gauge.gd")
+const INK := Color("fff4da")
+const DIM := Color("bbc6d1")
+const GOLD := Color("f4cc84")
+const PANEL := Color("101b2af5")
+const EDGE := Color("927951")
 
 var quiet := false   # tests: nothing waits for a click
 var no_story := false
 var root: Control
+var _edges: ShaderMaterial
 var _top: Label
 var _goal: Label
 var _turn: Label
 var _card: PanelContainer
+var _portrait: TextureRect
+var _card_title: RichTextLabel
+var _hp: Gauge
+var _mp: Gauge
 var _card_text: RichTextLabel
 var _menu: VBoxContainer
 var _list: PanelContainer
@@ -38,8 +45,12 @@ var _dlg_face: TextureRect
 var _views: Array = []
 var _modal: Control
 var _toast: Label
+var _toast_tween: Tween
 var _duel: PanelContainer
-var _duel_text: RichTextLabel
+var _duel_gauges: Array[Gauge] = []
+var _duel_names: Array[Label] = []
+var _skill: PanelContainer
+var _skill_name: Label
 var _end: Button
 var _tip: Label
 var _head: Control
@@ -48,29 +59,31 @@ var _cancel: Button
 var _faces := {}
 var _duel_pair: Array = []
 
-static func box(bg := PANEL, edge := EDGE, pad := 12, radius := 8) -> StyleBoxFlat:
+static func box(bg := PANEL, edge := EDGE, pad := 12, radius := 4) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = edge
-	s.set_border_width_all(2)
+	s.set_border_width_all(1)
+	s.border_width_top = 2
 	s.set_corner_radius_all(radius)
 	s.set_content_margin_all(pad)
 	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_size = 6
+	s.shadow_size = 4
+	s.shadow_offset = Vector2(0, 3)
 	return s
 
 static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = 19
 	t.set_stylebox("panel", "PanelContainer", box())
-	t.set_stylebox("normal", "Button", box(Color(0.16, 0.14, 0.12, 0.96), EDGE, 9, 6))
-	t.set_stylebox("hover", "Button", box(Color(0.27, 0.22, 0.15, 0.98), GOLD, 9, 6))
-	t.set_stylebox("pressed", "Button", box(Color(0.36, 0.28, 0.16, 1.0), GOLD, 9, 6))
-	t.set_stylebox("disabled", "Button", box(Color(0.1, 0.1, 0.1, 0.8), Color(0.3, 0.28, 0.25), 9, 6))
+	t.set_stylebox("normal", "Button", box(Color("1a2d42f7"), Color("66758a"), 9, 4))
+	t.set_stylebox("hover", "Button", box(Color("304b61"), GOLD, 9, 4))
+	t.set_stylebox("pressed", "Button", box(Color("112335"), GOLD, 9, 4))
+	t.set_stylebox("disabled", "Button", box(Color("101925ea"), Color("394250"), 9, 4))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", INK)
 	t.set_color("font_hover_color", "Button", Color.WHITE)
-	t.set_color("font_disabled_color", "Button", Color(0.45, 0.42, 0.38))
+	t.set_color("font_disabled_color", "Button", Color("828d9c"))
 	t.set_color("font_color", "Label", INK)
 	t.set_color("default_color", "RichTextLabel", INK)
 	t.set_constant("outline_size", "Label", 0)
@@ -94,6 +107,16 @@ static func button(text: String, min_w := 150.0) -> Button:
 	b.pressed.connect(func() -> void: Sfx.play("ui"))
 	return b
 
+static func primary(b: Button) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var col: Color = {"normal": Color("edc27e"), "hover": Color("ffdfa4"), "pressed": Color("ca965b")}[state]
+		b.add_theme_stylebox_override(state, box(col, Color("ffe4ac"), 9, 4))
+		b.add_theme_color_override("font" + ("" if state == "normal" else "_" + state) + "_color", Color("181d2a"))
+
+static func reveal(c: Control, delay := 0.0) -> void:
+	c.modulate.a = 0.0
+	c.create_tween().tween_property(c, "modulate:a", 1.0, 0.16).set_delay(delay)
+
 static func rich(min_size := Vector2(260, 0)) -> RichTextLabel:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
@@ -104,12 +127,24 @@ static func rich(min_size := Vector2(260, 0)) -> RichTextLabel:
 	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return r
 
+static func vignette(parent: Control) -> ShaderMaterial:
+	var overlay := ColorRect.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/vignette.gdshader")
+	mat.set_shader_parameter("strength", 0.28)
+	overlay.material = mat
+	parent.add_child(overlay)
+	return mat
+
 func _ready() -> void:
 	layer = 5
 	root = Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = make_theme()
 	add_child(root)
+	_edges = vignette(root)
 	Device.fit(root)
 	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
 	# Stage title and goal.
@@ -125,19 +160,27 @@ func _ready() -> void:
 	_goal.add_theme_font_size_override("font_size", 16)
 	_turn = Label.new()
 	_turn.add_theme_font_size_override("font_size", 16)
-	_turn.add_theme_color_override("font_color", DIM)
-	hv.add_child(_top)
-	hv.add_child(_goal)
-	hv.add_child(_turn)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 9)
+	heading.add_child(Insignia.new("crown", 26))
+	heading.add_child(_top)
+	hv.add_child(heading)
+	var objective := HBoxContainer.new()
+	objective.add_theme_constant_override("separation", 16)
+	_turn.add_theme_color_override("font_color", Color("8ed6ff"))
+	objective.add_child(_turn)
+	objective.add_child(_goal)
+	hv.add_child(objective)
 	head.add_child(hv)
 	root.add_child(head)
 	_end = button("结束回合", 130)
+	primary(_end)
 	pin(_end, Control.PRESET_TOP_RIGHT, -16, 14)
 	_end.pressed.connect(func() -> void: end_turn.emit())
 	_end.visible = false
 	root.add_child(_end)
-	_fast = button("", 130)
-	pin(_fast, Control.PRESET_TOP_RIGHT, -16, 68)
+	_fast = button("", 98)
+	pin(_fast, Control.PRESET_TOP_RIGHT, -154, 14)
 	_fast.pressed.connect(func() -> void:
 		Save.opts["speed"] = 1.0 if float(Save.opts.get("speed", 1.0)) > 1.5 else 2.0
 		_set_speed())
@@ -152,10 +195,31 @@ func _ready() -> void:
 	root.add_child(_cancel)
 	# Unit card.
 	_card = PanelContainer.new()
-	pin(_card, Control.PRESET_BOTTOM_LEFT, 14, -14)
+	pin(_card, Control.PRESET_BOTTOM_LEFT, 16, -16)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card_text = rich(Vector2(360, 0))
-	_card.add_child(_card_text)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 12)
+	_portrait = TextureRect.new()
+	_portrait.custom_minimum_size = Vector2(92, 92)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	summary.add_child(_portrait)
+	var vitals := VBoxContainer.new()
+	_card_title = rich(Vector2(246, 0))
+	vitals.add_child(_card_title)
+	_hp = Gauge.new("生命", Color("63dfaf"), 134)
+	_mp = Gauge.new("魔力", Color("67afff"), 134)
+	vitals.add_child(_hp)
+	vitals.add_child(_mp)
+	summary.add_child(vitals)
+	layout.add_child(summary)
+	_card_text = rich(Vector2(352, 0))
+	_card_text.add_theme_font_size_override("normal_font_size", 16)
+	layout.add_child(_card_text)
+	_card.add_child(layout)
 	_card.visible = false
 	root.add_child(_card)
 	# Action menu.
@@ -178,6 +242,7 @@ func _ready() -> void:
 	fh.alignment = BoxContainer.ALIGNMENT_CENTER
 	fh.add_theme_constant_override("separation", 16)
 	var ok := button("确认", 140)
+	primary(ok)
 	ok.pressed.connect(func() -> void: confirmed.emit(true))
 	var no := button("取消", 140)
 	no.pressed.connect(func() -> void: confirmed.emit(false))
@@ -189,18 +254,41 @@ func _ready() -> void:
 	root.add_child(_fore)
 	# Combat strip.
 	_duel = PanelContainer.new()
-	pin(_duel, Control.PRESET_CENTER_BOTTOM, 0, -40)
+	pin(_duel, Control.PRESET_CENTER_BOTTOM, 0, -34)
 	_duel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_duel_text = rich(Vector2(700, 0))
-	_duel.add_child(_duel_text)
+	var duel_row := HBoxContainer.new()
+	duel_row.add_theme_constant_override("separation", 22)
+	for i in 2:
+		if i == 1:
+			duel_row.add_child(Insignia.new("attack", 28))
+		var side := VBoxContainer.new()
+		var fighter := Label.new()
+		fighter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_duel_names.append(fighter)
+		side.add_child(fighter)
+		var gauge := Gauge.new("生命", Color("65d7ac"), 162)
+		_duel_gauges.append(gauge)
+		side.add_child(gauge)
+		duel_row.add_child(side)
+	_duel.add_child(duel_row)
 	_duel.visible = false
 	root.add_child(_duel)
+	_skill = PanelContainer.new()
+	pin(_skill, Control.PRESET_CENTER_TOP, 0, 28)
+	_skill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skill_name = Label.new()
+	_skill_name.add_theme_font_size_override("font_size", 24)
+	_skill_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_skill_name.custom_minimum_size.x = 258
+	_skill.add_child(_skill_name)
+	_skill.visible = false
+	root.add_child(_skill)
 	# Banner.
 	_banner = PanelContainer.new()
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_banner.add_theme_stylebox_override("panel", box(Color(0.05, 0.04, 0.04, 0.88), GOLD, 22, 4))
+	_banner.add_theme_stylebox_override("panel", box(PANEL, GOLD, 22, 4))
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner_text = Label.new()
 	_banner_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -218,15 +306,13 @@ func _ready() -> void:
 	_toast.modulate.a = 0.0
 	root.add_child(_toast)
 	_tip = Label.new()
-	_tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_tip.offset_top = -34
-	_tip.offset_bottom = -8
+	pin(_tip, Control.PRESET_CENTER_BOTTOM, 0, -16)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tip.add_theme_font_size_override("font_size", 15)
-	_tip.add_theme_color_override("font_color", DIM)
-	_tip.add_theme_color_override("font_outline_color", Color.BLACK)
-	_tip.add_theme_constant_override("outline_size", 6)
+	_tip.add_theme_font_size_override("font_size", 16)
+	_tip.add_theme_color_override("font_color", INK)
+	_tip.add_theme_stylebox_override("normal", box(Color("0e1726e6"), EDGE, 8, 4))
+	_tip.visible = false
 	root.add_child(_tip)
 	_build_dialog()
 
@@ -253,9 +339,18 @@ func _set_speed() -> void:
 		Engine.time_scale = v
 	_fast.text = "速度 ×%d" % int(v)
 
+func combat_view(on: bool) -> void:
+	_head.visible = not on
+	_end.disabled = on
+	create_tween().tween_property(_edges, "shader_parameter/strength", 0.64 if on else 0.28, 0.25)
+	if on:
+		tip("")
+		_card.visible = false
+
 func show_end(on: bool) -> void:
 	_end.visible = on
 	_fast.visible = on or _fast.visible
+	pin(_fast, Control.PRESET_TOP_RIGHT, -154 if on else -16, 14)
 
 ## The cancel button, while the player is choosing a tile or a target.
 func show_cancel(on: bool) -> void:
@@ -263,38 +358,40 @@ func show_cancel(on: bool) -> void:
 
 func tip(s: String) -> void:
 	_tip.text = s
+	_tip.visible = not s.is_empty()
 
 func toast(s: String) -> void:
 	if quiet:
 		return
 	_toast.text = s
+	if _toast_tween:
+		_toast_tween.kill()
 	_toast.modulate.a = 1.0
-	var tw := create_tween()
-	tw.tween_interval(1.3)
-	tw.tween_property(_toast, "modulate:a", 0.0, 0.5)
-
-static func bar(v: int, m: int, col: String, width := 12) -> String:
-	var n := clampi(int(round(float(v) / maxf(m, 1) * width)), 0, width)
-	if v > 0 and n == 0:
-		n = 1
-	return "[color=#%s]%s[/color][color=#3a342c]%s[/color]" % [col, "█".repeat(n), "█".repeat(width - n)]
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(1.3)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
 func show_unit(u: Unit, f: Field) -> void:
 	if u == null:
 		_card.visible = false
+		_portrait.texture = null
 		return
 	var team_col: String = {"player": "6ab0ff", "ally": "7ade96", "enemy": "ff7a6e"}[u.team]
-	var t := "[font_size=22][color=#%s]%s[/color][/font_size]　[color=#b3a78e]%s　Lv %d[/color]\n" % [team_col, u.name, Rules.class_title(u), u.lv]
-	t += "生命 %s %d/%d\n" % [bar(u.hp, u.mhp, "5fd16a"), u.hp, u.mhp]
-	if u.mmp > 0:
-		t += "魔力 %s %d/%d\n" % [bar(u.mp, u.mmp, "5a9cf0"), u.mp, u.mmp]
-	t += "[color=#b3a78e]攻[/color] %d　[color=#b3a78e]防[/color] %d　[color=#b3a78e]法[/color] %d　[color=#b3a78e]敏[/color] %d　[color=#b3a78e]移[/color] %d\n" % [Rules.atk_of(u), Rules.def_of(u), Rules.mag_of(u), Rules.spd_of(u), Rules.mov_of(u)]
+	# Share identical enemy looks, but keep promoted hero portraits distinct.
+	var key := "unit_%d" % hash([u.team, u.cls, u.tier, u.path, u.look])
+	_portrait.texture = face(key, u)
+	_portrait.visible = _portrait.texture != null
+	_card_title.text = "[font_size=22][color=#%s]%s[/color][/font_size]　[font_size=16]%s　Lv %d[/font_size]" % [team_col, u.name, Rules.class_title(u), u.lv]
+	_hp.set_amount(u.hp, u.mhp)
+	_mp.set_amount(u.mp, u.mmp)
+	var t := ""
+	t += "[color=#bbc6d1]攻[/color] %d　[color=#bbc6d1]防[/color] %d　[color=#bbc6d1]法[/color] %d　[color=#bbc6d1]敏[/color] %d　[color=#bbc6d1]移[/color] %d\n" % [Rules.atk_of(u), Rules.def_of(u), Rules.mag_of(u), Rules.spd_of(u), Rules.mov_of(u)]
 	var gear := []
 	for it in [u.weapon, u.armor, u.acc]:
 		if it != "" and DB.items.has(it):
 			gear.append(str(DB.items[it]["name"]))
 	if not gear.is_empty():
-		t += "[color=#b3a78e]%s[/color]\n" % "　".join(gear)
+		t += "[color=#bbc6d1]%s[/color]\n" % "　".join(gear)
 	var notes := []
 	for k in u.status:
 		notes.append("[color=#d9a0ff]%s[/color]" % Rules.STATUS_NAME.get(k, k))
@@ -303,21 +400,28 @@ func show_unit(u: Unit, f: Field) -> void:
 	if u.hero and u.lv < Rules.LEVEL_CAP:
 		notes.append("[color=#9ad8ff]经验 %d/100[/color]" % u.exp)
 	var tr := f.terr(u.cell())
-	notes.append("[color=#b3a78e]%s 防+%d%% 避+%d%%[/color]" % [tr["name"], int(tr["def"]), int(tr["avoid"])])
+	notes.append("[color=#bbc6d1]%s 防+%d%% 避+%d%%[/color]" % [tr["name"], int(tr["def"]), int(tr["avoid"])])
 	t += "　".join(notes)
 	_card_text.text = t
+	if not _card.visible:
+		reveal(_card)
 	_card.visible = true
 
 func show_menu(items: Array) -> void:
 	hide_list()
 	for c in _menu.get_children():
+		_menu.remove_child(c)
 		c.queue_free()
 	for it in items:
 		var b := button(str(it["label"]), 170)
 		b.disabled = not it.get("on", true)
 		var id := str(it["id"])
 		b.pressed.connect(func() -> void: action.emit(id))
+		var icon := Insignia.new(id, 24, DIM if b.disabled else GOLD)
+		pin(icon, Control.PRESET_CENTER_LEFT, 18, 0)
+		b.add_child(icon)
 		_menu.add_child(b)
+		reveal(b, 0.03 * (_menu.get_child_count() - 1))
 	_menu.visible = true
 
 func hide_menu() -> void:
@@ -359,6 +463,7 @@ func show_list(title: String, rows: Array) -> void:
 	sc.add_child(v)
 	_list.add_child(sc)
 	_list.visible = true
+	reveal(_list)
 
 func hide_list() -> void:
 	_list.visible = false
@@ -366,24 +471,37 @@ func hide_list() -> void:
 func show_forecast(bb: String) -> void:
 	_fore_text.text = bb
 	_fore.visible = true
-	_tip.text = ""
+	reveal(_fore)
+	tip("")
 
 func hide_forecast() -> void:
 	_fore.visible = false
 
 func duel(a: Unit, d: Unit) -> void:
 	_duel_pair = [a, d]
-	duel_update()
+	for i in 2:
+		var u: Unit = _duel_pair[i]
+		_duel_names[i].text = "%s　Lv %d" % [u.name, u.lv]
+		_duel_names[i].add_theme_color_override("font_color", Actor.TEAM_COLOR[u.team].lightened(0.3))
+		_duel_gauges[i].set_amount(u.hp, u.mhp)
 	_duel.visible = not quiet
+	if not quiet:
+		reveal(_duel)
 
 func duel_update() -> void:
-	if _duel_pair.is_empty():
-		return
-	var a: Unit = _duel_pair[0]
-	var d: Unit = _duel_pair[1]
-	var col := func(u: Unit) -> String: return {"player": "6ab0ff", "ally": "7ade96", "enemy": "ff7a6e"}[u.team]
-	_duel_text.text = "[center][color=#%s]%s[/color] %s %d　[color=#e2bd6a]⚔[/color]　%d %s [color=#%s]%s[/color][/center]" % [
-		col.call(a), a.name, bar(a.hp, a.mhp, "5fd16a", 12), a.hp, d.hp, bar(d.hp, d.mhp, "5fd16a", 12), col.call(d), d.name]
+	for i in _duel_pair.size():
+		var u: Unit = _duel_pair[i]
+		_duel_gauges[i].set_amount(u.hp, u.mhp, true)
+
+func skill_title(title: String, color: Color) -> void:
+	_skill_name.text = "◇   %s   ◇" % title
+	_skill_name.add_theme_color_override("font_color", color.lightened(0.4))
+	_skill.add_theme_stylebox_override("panel", box(PANEL, color, 10, 4))
+	_skill.visible = true
+	reveal(_skill)
+
+func hide_skill() -> void:
+	_skill.visible = false
 
 func duel_hide() -> void:
 	_duel.visible = false
@@ -392,11 +510,21 @@ func duel_hide() -> void:
 func banner(text: String, hold := 0.9) -> void:
 	if quiet:
 		return
-	_banner_text.text = text
+	_banner_text.text = "◆   %s   ◆" % text
+	var accent := GOLD
+	if text.contains("我方"):
+		accent = Color("8ad6ff")
+	elif text.contains("敌方"):
+		accent = Color("ff9274")
+	elif text.contains("友军"):
+		accent = Color("8de6ab")
+	_banner_text.add_theme_color_override("font_color", accent)
+	_banner.add_theme_stylebox_override("panel", box(PANEL, accent, 22, 4))
 	_banner.modulate.a = 0.0
 	_banner.visible = true
 	var tw := create_tween()
 	tw.tween_property(_banner, "modulate:a", 1.0, 0.18)
+	tw.parallel().tween_property(_banner_text, "position:x", 22.0, 0.24).from(-12.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(hold)
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.25)
 	await tw.finished
@@ -436,6 +564,16 @@ func _build_dialog() -> void:
 	h.add_child(v)
 	panel.add_child(h)
 	_dlg.add_child(panel)
+	var prompt := Label.new()
+	prompt.text = "继续  ▾"
+	prompt.add_theme_color_override("font_color", GOLD)
+	prompt.add_theme_font_size_override("font_size", 16)
+	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin(prompt, Control.PRESET_BOTTOM_RIGHT, -84, -38)
+	_dlg.add_child(prompt)
+	var pulse := prompt.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(prompt, "modulate:a", 0.48, 0.8)
+	pulse.tween_property(prompt, "modulate:a", 1.0, 0.8)
 	var skip := button("跳过 ▶▶", 110)
 	pin(skip, Control.PRESET_TOP_RIGHT, -16, 14)
 	skip.pressed.connect(func() -> void:
@@ -448,11 +586,13 @@ func _build_dialog() -> void:
 var _skip := false
 
 ## A live bust of a hero or named character, rendered in its own little world.
-func face(key: String) -> Texture2D:
+func face(key: String, unit: Unit = null) -> Texture2D:
 	if _faces.has(key):
 		return (_faces[key] as SubViewport).get_texture()
 	var look := {}
-	if DB.heroes.has(key):
+	if unit:
+		look = Looks.build(unit.cls, unit.tier, unit.path if unit.path != "" else "a", unit.team, unit.look, "")
+	elif DB.heroes.has(key):
 		var h: Dictionary = DB.heroes[key]
 		var rec: Dictionary = Save.party.get(key, {})
 		var path := str(rec.get("path", "a"))
@@ -462,17 +602,17 @@ func face(key: String) -> Texture2D:
 		look = Looks.build(str(n.get("cls", "warlord")), int(n.get("tier", 0)), "a", str(n.get("team", "enemy")), n.get("look", {}), "")
 	else:
 		return null
-	var vp := _figure(look, Vector2i(256, 256), false)
+	var vp := _figure(look, Vector2i(256, 256), false, unit != null)
 	_faces[key] = vp
 	return vp.get_texture()
 
 ## A figure in its own little world: head and shoulders, or all of it.
-func _figure(look: Dictionary, size: Vector2i, whole: bool) -> SubViewport:
+func _figure(look: Dictionary, size: Vector2i, whole: bool, still := false) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.size = size
 	vp.own_world_3d = true
 	vp.transparent_bg = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE if still else SubViewport.UPDATE_WHEN_VISIBLE
 	var w := WorldEnvironment.new()
 	w.environment = Environment.new()
 	w.environment.background_mode = Environment.BG_COLOR
@@ -490,8 +630,11 @@ func _figure(look: Dictionary, size: Vector2i, whole: bool) -> SubViewport:
 	fig.rotation.y = 0.35
 	var ap: AnimationPlayer = fig.find_child("AnimationPlayer", true, false)
 	ap.play("Idle")
+	if still:
+		ap.advance(0.0)
+		ap.pause()
 	var cam := Camera3D.new()
-	cam.fov = 24.0
+	cam.fov = 21.0 if still else 24.0
 	vp.add_child(cam)
 	var head := 1.18 * fig.scale.y / Chibi.SIZE
 	if whole:
@@ -502,6 +645,8 @@ func _figure(look: Dictionary, size: Vector2i, whole: bool) -> SubViewport:
 	return vp
 
 func _drop_faces() -> void:
+	_portrait.texture = null
+	_dlg_face.texture = null
 	for k in _faces:
 		(_faces[k] as Node).queue_free()
 	_faces = {}
@@ -512,6 +657,7 @@ func dialog(lines: Array) -> void:
 		return
 	_skip = false
 	_dlg.visible = true
+	reveal(_dlg)
 	for ln in lines:
 		if _skip:
 			break
@@ -520,6 +666,8 @@ func dialog(lines: Array) -> void:
 		var tex: Texture2D = face(str(ln[2])) if ln.size() > 2 else null
 		_dlg_face.texture = tex
 		_dlg_face.visible = tex != null
+		if tex:
+			reveal(_dlg_face)
 		_dlg_text.text = ("[i][color=#d8cdb6]%s[/color][/i]" % ln[1]) if ln[0] == "旁白" else str(ln[1])
 		_dlg_text.visible_ratio = 0.0
 		var tw := create_tween()
@@ -582,6 +730,7 @@ func _ask(title: String, r: Control, wide: float, buttons: Array, gap := 14, min
 	cc.add_child(p)
 	_modal.add_child(cc)
 	root.add_child(_modal)
+	reveal(_modal)
 	await get_tree().process_frame
 	sc.custom_minimum_size = Vector2(wide, minf((r.get_content_height() if r is RichTextLabel else r.get_combined_minimum_size().y) + 4.0, root.size.y - 190.0))
 	var i: int = await _answer
@@ -596,9 +745,9 @@ func level_up(u: Unit, res: Dictionary, title := "") -> void:
 		var g: int = res["gains"][k]
 		rows += "%s　[b]%d[/b]%s\n" % [Rules.STAT_NAME[k], v, ("　[color=#7dff9a]+%d[/color]" % g) if g > 0 else ""]
 	if res["promoted"]:
-		rows += "\n[color=#e2bd6a]✦ %s 晋升为「%s」！[/color]" % [res["from_title"], Rules.class_title(u)]
+		rows += "\n[color=#f4cc84]✦ %s 晋升为「%s」！[/color]" % [res["from_title"], Rules.class_title(u)]
 	for s in res["new_skills"]:
-		rows += "\n[color=#e2bd6a]✦ 习得「%s」[/color]" % DB.skills[s]["name"]
+		rows += "\n[color=#f4cc84]✦ 习得「%s」[/color]" % DB.skills[s]["name"]
 	await modal(title if title != "" else "%s 升到 Lv %d" % [u.name, u.lv], rows, ["好"], 320.0)
 
 ## The branch at a promotion, both shown as they will look: returns "a" or "b".
@@ -637,7 +786,7 @@ func choose_path(u: Unit) -> String:
 ## One promotion in words. `more` adds the promotions that open after it.
 static func path_text(cls: String, p: String, more: bool) -> String:
 	var n: Dictionary = DB.paths[cls][p]
-	var t := "[font_size=22][color=#e2bd6a]%s[/color][/font_size]\n[font_size=16]%s[/font_size]\n" % [n["name"], n["desc"]]
+	var t := "[font_size=22][color=#f4cc84]%s[/color][/font_size]\n[font_size=16]%s[/font_size]\n" % [n["name"], n["desc"]]
 	var up := []
 	for k in Rules.STATS:
 		if int(n["promo"].get(k, 0)) > 0:
@@ -647,9 +796,9 @@ static func path_text(cls: String, p: String, more: bool) -> String:
 	if tr != "":
 		t += "\n[color=#9ad8ff]%s[/color]" % tr
 	for s in n["skills"]:
-		t += "\n[color=#e2bd6a]%s[/color]（Lv %d）[color=#b3a78e]%s[/color]" % [DB.skills[s[1]]["name"], int(s[0]), DB.skills[s[1]]["desc"]]
+		t += "\n[color=#f4cc84]%s[/color]（Lv %d）[color=#bbc6d1]%s[/color]" % [DB.skills[s[1]]["name"], int(s[0]), DB.skills[s[1]]["desc"]]
 	if more and p.length() == 1:
-		t += "\n[color=#b3a78e]日后可转：[/color]%s／%s" % [DB.paths[cls][p + "a"]["name"], DB.paths[cls][p + "b"]["name"]]
+		t += "\n[color=#bbc6d1]日后可转：[/color]%s／%s" % [DB.paths[cls][p + "a"]["name"], DB.paths[cls][p + "b"]["name"]]
 	return t + "[/font_size]"
 
 ## The whole tree of one hero's class, with the way taken so far marked.
@@ -662,7 +811,7 @@ func show_tree(u: Unit) -> void:
 		var s := ""
 		for p in [b, b + "a", b + "b"]:
 			var mark := "[color=#7dff9a]✔ [/color]" if u.path.begins_with(p) else ("[color=#8a7f6a]✕ 已走另一条路 [/color]" if not p.begins_with(u.path.substr(0, p.length())) else "")
-			s += "[font_size=14][color=#b3a78e]%s Lv %d[/color]　%s[/font_size]\n" % ["第一次转职" if p.length() == 1 else "第二次转职", int(Rules.cls_of(u)["tiers"][p.length()]["lv"]), mark]
+			s += "[font_size=14][color=#bbc6d1]%s Lv %d[/color]　%s[/font_size]\n" % ["第一次转职" if p.length() == 1 else "第二次转职", int(Rules.cls_of(u)["tiers"][p.length()]["lv"]), mark]
 			s += path_text(u.cls, p, false) + "\n\n"
 		t.text = s.strip_edges()
 		row.add_child(t)

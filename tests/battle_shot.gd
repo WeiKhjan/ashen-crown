@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots of a battle. tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --out=/dir
-##   --do=idle|select|attack|skill|dialog   --lv=n (extra hero levels)   --zoom=d
+##   --do=idle|select|move|attack|skill|dialog   --spell=skill_id   --lv=n (extra hero levels)   --zoom=d
 
 var args := {"stage": "1", "out": "/tmp", "do": "idle", "lv": "0", "zoom": "0"}
 
@@ -61,6 +61,23 @@ func _one(n: int) -> void:
 			b._point(heroes[0].cell() + Vector2i(2, 0))
 			await get_tree().create_timer(0.5).timeout
 			await _snap(tag)
+		"move":
+			b._select(heroes[0])
+			var to: Vector2i = heroes[0].cell()
+			for c in b._reach:
+				if b._reach[c].stop and Field.dist(heroes[0].cell(), c) > Field.dist(heroes[0].cell(), to):
+					to = c
+			b._point(to)
+			await get_tree().create_timer(0.42).timeout
+			await _snap(tag + "_route")
+			b._move_sel(to)
+			var i := 0
+			while b.state == "busy":
+				await get_tree().create_timer(0.2).timeout
+				await _snap("%s_%d" % [tag, i])
+				i += 1
+			await get_tree().create_timer(0.45).timeout
+			await _snap(tag + "_menu")
 		"menu":
 			# Every stage of giving an order, as the player sees it.
 			var u: Unit = heroes[-1]
@@ -100,8 +117,9 @@ func _one(n: int) -> void:
 			d.y = a.y
 			(d.actor as Actor).position = b.board.stand_pos(d.cell())
 			b.state = "busy"
+			b.hud.show_end(false)
 			if args["do"] == "attack":
-				b._attack(a, d)
+				_perform(b, a, d)
 			else:
 				var mage: Unit = heroes[0]
 				for h in heroes:
@@ -111,9 +129,26 @@ func _one(n: int) -> void:
 				d.y = mage.y
 				(d.actor as Actor).position = b.board.stand_pos(d.cell())
 				var sk := Rules.skills_of(mage)
-				b._cast(mage, sk[-1] if not sk.is_empty() else "powerStrike", d.cell())
+				var sid := str(args.get("spell", sk[-1] if not sk.is_empty() else "powerStrike"))
+				if not DB.skills.has(sid):
+					push_error("Unknown skill " + sid)
+					get_tree().quit(1)
+					return
+				_perform(b, mage, d, sid)
 			for i in 6:
 				await get_tree().create_timer(0.22).timeout
 				await _snap("%s_%d" % [tag, i])
+			# Finish counterattacks and falls before disposing their scene.
+			while b.state == "busy":
+				if b.hud._modal:
+					b.hud._answer.emit(0)
+				await get_tree().process_frame
 	b.queue_free()
 	await get_tree().process_frame
+
+func _perform(b: Battle, a: Unit, d: Unit, sid := "") -> void:
+	if sid.is_empty():
+		await b._attack(a, d)
+	else:
+		await b._cast(a, sid, a.cell() if Field.helps(DB.skills[sid]) else d.cell())
+	b.state = "idle"

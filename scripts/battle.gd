@@ -150,12 +150,12 @@ func _begin_phase(team: String) -> void:
 		if heal > 0 and u.hp < u.mhp:
 			var amt := mini(u.mhp - u.hp, int(ceil(u.mhp * heal / 100.0)))
 			u.hp += amt
-			Fx.text(self, _pos(u) + Vector3(0, 1.9, 0), "+%d" % amt, Color("7dff9a"), 56)
+			Fx.text(self, _actor(u).feedback(), "+%d" % amt, Color("7dff9a"), 56)
 		if u.status.has("poison"):
 			var hurt := mini(u.hp - 1, maxi(1, int(u.mhp * 0.1)))
 			if hurt > 0:
 				u.hp -= hurt
-				Fx.text(self, _pos(u) + Vector3(0, 1.9, 0), "-%d" % hurt, Color("c080ff"), 56)
+				Fx.text(self, _actor(u).feedback(), "-%d" % hurt, Color("c080ff"), 56)
 		u.acted = not Rules.can_act(u)
 		_actor(u).set_done(u.acted and team == "player")
 		_actor(u).refresh()
@@ -206,11 +206,12 @@ func _lord() -> Unit:
 
 func _end_player_turn() -> void:
 	state = "busy"
+	_clear_hover()
 	hud.show_end(false)
 	hud.hide_menu()
 	hud.hide_list()
 	hud.tip("")
-	board.clear_tiles(["move", "attack", "skill", "heal", "area", "danger"])
+	board.clear_tiles(["route", "move", "attack", "skill", "heal", "area", "danger"])
 	_end_phase("player")
 	for team in ["ally", "enemy"]:
 		if f.team(team).is_empty():
@@ -275,19 +276,26 @@ func _walk(u: Unit, reach: Dictionary, to: Vector2i) -> void:
 		u.dir = Field.step_toward(cells[-2], cells[-1])
 	u.x = to.x
 	u.y = to.y
-	await _actor(u).walk(pts)
+	if not auto:
+		cam.follow = _actor(u)
+	await _actor(u).walk(pts, board)
+	if not auto:
+		cam.follow = null
+		cam.look(_pos(u))
 	_actor(u).face(u.dir, true)
 
 # ---------------------------------------------------------------- blows
 func _focus(a: Vector3, b: Vector3) -> void:
 	if auto:
 		return
-	cam.look((a + b) * 0.5, clampf(13.0 + a.distance_to(b) * 1.1, 13.0, 22.0))
+	hud.combat_view(true)
+	cam.frame_action(a, b)
 
 func _unfocus() -> void:
 	if auto:
 		return
-	cam.look(cam.target, _home_dist)
+	hud.combat_view(false)
+	cam.end_action()
 
 func _turn_to(u: Unit, c: Vector2i) -> void:
 	Field.face(u, c)
@@ -327,11 +335,11 @@ func _blow(a: Unit, d: Unit) -> int:
 	var knife := far and kind == "dagger"
 	var t: Array = _actor(a).cast() if caster else (_actor(a).hurl() if knife else _actor(a).strike(crit))
 	if not far and not caster:
-		_actor(a).lunge(_pos(d), float(t[0]) + 0.1)
+		_actor(a).lunge(_pos(d), float(t[0]))
 	Sfx.play("swing_heavy" if crit else "swing")
 	await _wait(float(t[0]))
 	if far or caster:
-		var from := _pos(a) + Vector3(0, 1.0, 0)
+		var from := _actor(a).release_point() if caster or kind == "bow" else _pos(a) + Vector3.UP
 		var to := _pos(d) + Vector3(0, 0.8, 0)
 		if not auto:
 			if kind == "bow" or knife:
@@ -340,43 +348,48 @@ func _blow(a: Unit, d: Unit) -> int:
 				Fx.bolt(self, from, to, Color("b9a0ff"), 0.22)
 		await _wait(0.22)
 	if hit:
-		_strike_fx(a, d, dmg, crit, str(calc["tag"]), float(calc["adv"]))
+		_strike_fx(a, d, crit, str(calc["tag"]), float(calc["adv"]))
 		_hurt(d, dmg, _pos(a))
 	else:
 		Sfx.play("dodge")
 		_actor(d).dodge(_pos(a))
-		Fx.text(self, _pos(d) + Vector3(0, 2.0, 0), "闪避", Color("cfd8e0"), 60)
+		Fx.text(self, _actor(d).feedback(), "闪避", Color("cfd8e0"), 60)
 	hud.duel_update()
 	await _wait(maxf(0.35, float(t[1]) - float(t[0]) - 0.2))
 	return Rules.exp_for(a, d, d.hp <= 0) if hit else 1
 
-func _strike_fx(a: Unit, d: Unit, dmg: int, crit: bool, tag: String, adv: float) -> void:
+func _strike_fx(a: Unit, d: Unit, crit: bool, tag: String, adv: float) -> void:
 	if auto:
 		return
 	var at := _pos(d)
 	var v := at - _pos(a)
-	Fx.slash(self, at + Vector3(0, 0.9, 0) - v.normalized() * 0.5, atan2(v.x, v.z), Color("fff0c8") if not crit else Color("ffb040"), crit)
+	var tint := Color("ffaf50") if crit else Color("ffe8b0")
+	Fx.flare(self, at + Vector3.UP, tint, 3.6 if crit else 1.9)
+	if Rules.weapon_kind(a) == "lance":
+		Fx.lance(self, _pos(a) + Vector3.UP, at + Vector3.UP + v.normalized() * 0.7, tint)
+	elif Field.dist(a.cell(), d.cell()) == 1 and Rules.type_of(a) != "mage":
+		Fx.slash(self, at + Vector3.UP - v.normalized() * 0.76, atan2(v.x, v.z), tint, crit)
 	Fx.sparks(self, at + Vector3(0, 0.9, 0), Color("ffd890") if not crit else Color("ff7a30"), 22 if crit else 12, 5.0 if crit else 3.5)
 	Sfx.play("hit_heavy" if crit else ("slash" if Rules.weapon_kind(a) in ["sword", "axe", "dagger"] else "hit"))
 	cam.shake(0.55 if crit else 0.22)
 	if crit:
 		Fx.flash(self, at + Vector3(0, 1.2, 0), Color("ffc060"), 4.0)
-		Fx.text(self, at + Vector3(0, 2.75, 0), "暴击！", Color("ffb040"), 64)
-	var note := tag
+	var note := ("暴击！" if crit else "") + tag
 	if adv > 1.05:
 		note += ("·" if note != "" else "") + "克制"
 	elif adv < 0.95:
 		note += ("·" if note != "" else "") + "被克"
 	if note != "":
-		Fx.text(self, at + Vector3(0, 2.45, 0), note, Color("ffe08a"), 40, 0.05)
+		Fx.text(self, _actor(d).feedback(0.72), note, Color("ffbf50" if crit else "ffe08a"), 50 if crit else 40, 0.05)
 
 func _hurt(d: Unit, dmg: int, from: Vector3) -> void:
 	d.hp = maxi(0, d.hp - dmg)
 	d.status.erase("sleep")
+	_actor(d).hit_flash()
 	_actor(d).refresh()
 	if d.hp > 0:
 		_actor(d).hurt(from)
-	Fx.text(self, _pos(d) + Vector3(0, 2.05, 0), str(dmg), Color("ff5a48") if d.team != "enemy" else Color("fff2e0"), 84 if dmg >= d.mhp * 0.4 else 68)
+	Fx.text(self, _actor(d).feedback(), str(dmg), Color("ff5a48") if d.team != "enemy" else Color("fff2e0"), 84 if dmg >= d.mhp * 0.4 else 68)
 
 ## Anyone at zero falls; then story events and the win check.
 func _settle(list: Array) -> void:
@@ -408,17 +421,19 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 			points.append(board.cell_pos(c))
 	var mid := board.cell_pos(aim)
 	_focus(_pos(u), mid)
-	Fx.text(self, _pos(u) + Vector3(0, 2.5, 0), str(sk["name"]), Color("ffe08a"), 60)
+	var fx := str(sk.get("fx", "fire"))
 	var phys: bool = sk["kind"] == "phys"
 	var knife := phys and Rules.weapon_kind(u) == "dagger" and int(sk["range"][1]) > 1
-	var t0: Array = _actor(u).hurl() if knife else (_actor(u).strike(true) if phys else _actor(u).cast())
-	if phys and Field.dist(u.cell(), aim) == 1 and not sk.has("line"):
-		_actor(u).lunge(mid, float(t0[0]) + 0.1)
+	var t0 := _actor(u).hurl() if knife else _actor(u).skill(sid, phys)
+	if phys and not knife and Field.dist(u.cell(), aim) == 1 and not sk.has("line"):
+		_actor(u).lunge(mid, float(t0[0]))
+	if not auto:
+		hud.skill_title(str(sk["name"]), Fx.color_of(fx))
+		Fx.charge(self, fx, _pos(u), float(t0[0]), not phys)
 	await _wait(float(t0[0]))
-	var fx := str(sk.get("fx", "fire"))
 	var land := 0.0
 	if not auto:
-		land = Fx.spell(self, fx, _pos(u), points)
+		land = Fx.spell(self, fx, _pos(u), points, _actor(u).release_point())
 	await _wait(land)
 	var earned := 0
 	for t in hits:
@@ -426,15 +441,16 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 	if not auto and not hits.is_empty() and sk["kind"] in ["phys", "magic"]:
 		cam.shake(0.35)
 	await _wait(0.7)
+	hud.hide_skill()
 	_unfocus()
 	await _settle(hits)
 	await _gain(u, clampi(earned, 0, 100))
 
 func _apply_skill(u: Unit, t: Unit, sk: Dictionary, fx: String) -> int:
 	var at := _pos(t)
-	var up := at + Vector3(0, 2.05, 0)
+	var up := _actor(t).feedback()
 	if not auto:
-		Fx.impact(self, fx, at)
+		Fx.impact(self, fx, at, _pos(u))
 	match sk["kind"]:
 		"phys", "magic":
 			var calc := f.skill_calc(u, t, sk, u.cell())
@@ -446,13 +462,13 @@ func _apply_skill(u: Unit, t: Unit, sk: Dictionary, fx: String) -> int:
 			var dmg := int(calc["dmg"])
 			if rng.randi_range(1, 100) <= int(calc["crit"]):
 				dmg = int(round(dmg * 1.5))
-				Fx.text(self, at + Vector3(0, 2.75, 0), "暴击！", Color("ffb040"), 64)
+				Fx.text(self, _actor(t).feedback(0.94), "暴击！", Color("ffb040"), 64)
 			_hurt(t, dmg, _pos(u))
 			if sk.has("drain") and u.hp > 0:
 				var back := mini(u.mhp - u.hp, int(round(dmg * float(sk["drain"]))))
 				if back > 0:
 					u.hp += back
-					Fx.text(self, _pos(u) + Vector3(0, 2.05, 0), "+%d" % back, Color("7dff9a"), 60)
+					Fx.text(self, _actor(u).feedback(), "+%d" % back, Color("7dff9a"), 60)
 					_actor(u).refresh()
 			if sk.has("status") and t.hp > 0 and rng.randi_range(1, 100) <= Field.status_chance(u, t, sk):
 				_afflict(t, str(sk["status"]), sk)
@@ -487,7 +503,7 @@ func _apply_skill(u: Unit, t: Unit, sk: Dictionary, fx: String) -> int:
 
 func _afflict(t: Unit, st: String, sk: Dictionary) -> void:
 	t.status[st] = int(sk.get("turns", STATUS_TURNS.get(st, 2)))
-	Fx.text(self, _pos(t) + Vector3(0, 2.45, 0), str(Rules.STATUS_NAME.get(st, st)), Color("d9a0ff"), 56, 0.1)
+	Fx.text(self, _actor(t).feedback(0.64), str(Rules.STATUS_NAME.get(st, st)), Color("d9a0ff"), 56, 0.1)
 	_actor(t).refresh()
 
 func _use_item(u: Unit, t: Unit, item: String) -> void:
@@ -499,9 +515,9 @@ func _use_item(u: Unit, t: Unit, item: String) -> void:
 	_actor(u).ap.queue("Idle")
 	Sfx.play("skill")
 	await _wait(0.45)
-	var up := _pos(t) + Vector3(0, 2.05, 0)
+	var up := _actor(t).feedback()
 	if not auto:
-		Fx.impact(self, "heal", _pos(t))
+		Fx.impact(self, "heal", _pos(t), _pos(u))
 	match it.get("use", ""):
 		"heal":
 			var amt := mini(t.mhp - t.hp, int(it["power"]))
@@ -538,7 +554,7 @@ func _gain(u: Unit, amount: int) -> void:
 	if not u.hero or amount <= 0 or u.lv >= Rules.LEVEL_CAP or u.hp <= 0 or result != "":
 		return
 	u.exp += amount
-	Fx.text(self, _pos(u) + Vector3(0, 2.3, 0), "经验 +%d" % amount, Color("9ad8ff"), 44)
+	Fx.text(self, _actor(u).feedback(), "经验 +%d" % amount, Color("9ad8ff"), 44)
 	while u.exp >= 100 and u.lv < Rules.LEVEL_CAP:
 		u.exp -= 100
 		stats["levels"] += 1
@@ -634,6 +650,7 @@ func _finish(how: String) -> void:
 		return
 	result = how
 	state = "busy"
+	_clear_hover()
 	hud.show_end(false)
 	hud.hide_menu()
 	hud.hide_list()
@@ -715,13 +732,26 @@ func _unhandled_input(e: InputEvent) -> void:
 				if state == "idle":
 					_end_player_turn()
 
+func _clear_hover() -> void:
+	_hover = Vector2i(-1, -1)
+	board.set_cursor(_hover)
+	hud.show_unit(null, f)
+
 func _point(c: Vector2i) -> void:
-	if c == _hover:
+	if state not in ["idle", "move", "target"] or c == _hover:
 		return
 	_hover = c
 	board.set_cursor(c)
 	var u := f.unit_at(c) if f.in_map(c) else null
 	hud.show_unit(u if u else _sel, f)
+	if state == "move":
+		if _reach.has(c) and _reach[c]["stop"] and c != _sel.cell():
+			board.route(f.path_to(_reach, c))
+			var tr := f.terr(c)
+			hud.tip("%s　移动 %d / %d　防御 +%d%%　闪避 +%d%%" % [tr.name, _reach[c].c, Rules.mov_of(_sel), tr.def, tr.avoid])
+		else:
+			board.route([])
+			hud.tip("点蓝色格子移动　·　点自己原地行动")
 	if state == "target" and _pending.get("kind", "") == "skill":
 		var sk: Dictionary = DB.skills[_pending["skill"]]
 		board.show_tiles("area", f.skill_cells(sk, _sel.cell(), c) if _aims.has(c) else [])
@@ -768,6 +798,7 @@ func _back() -> void:
 func _select(u: Unit) -> void:
 	Sfx.play("ui")
 	_sel = u
+	_actor(u).select(true)
 	_origin = u.cell()
 	_origin_dir = u.dir
 	_reach = f.reachable(u)
@@ -778,6 +809,7 @@ func _select(u: Unit) -> void:
 	board.show_tiles("move", stops)
 	board.show_tiles("attack", _fringe(u, stops))
 	hud.show_unit(u, f)
+	hud.show_end(false)
 	hud.tip("点蓝色格子移动　·　点自己原地行动")
 	state = "move"
 
@@ -804,15 +836,20 @@ func _danger(u: Unit) -> void:
 	board.show_tiles("danger", stops + _fringe(u, stops))
 
 func _deselect() -> void:
+	_actor(_sel).select(false)
+	_clear_hover()
+	hud.show_end(true)
 	_sel = null
-	board.clear_tiles(["move", "attack", "skill", "heal", "area"])
+	board.clear_tiles(["route", "move", "attack", "skill", "heal", "area"])
 	hud.hide_menu()
 	hud.tip(IDLE_TIP_PHONE if Device.phone() else IDLE_TIP)
 	state = "idle"
 
 func _move_sel(c: Vector2i) -> void:
 	state = "busy"
-	board.clear_tiles(["move", "attack"])
+	hud.tip("")
+	_clear_hover()
+	board.clear_tiles(["route", "move", "attack"])
 	if c != _sel.cell():
 		await _walk(_sel, _reach, c)
 	_open_menu()
@@ -943,17 +980,23 @@ func _aim(c: Vector2i) -> void:
 		"item":
 			state = "busy"
 			board.clear_tiles(["heal"])
+			_clear_hover()
+			hud.tip("")
 			await _use_item(_sel, f.unit_at(c), str(_pending["item"]))
 			_done()
 
 func _confirm(text: String) -> bool:
 	state = "confirm"
+	_clear_hover()
 	hud.show_forecast(text)
 	var ok: bool = await hud.confirmed
 	hud.hide_forecast()
 	state = "busy" if ok else "target"
 	if ok:
 		board.clear_tiles(["attack", "skill", "heal", "area"])
+	else:
+		hud.tip("选择攻击目标" if _pending.kind == "attack" else "选择技能目标")
+		hud.show_unit(_sel, f)
 	return ok
 
 static func _name(u: Unit) -> String:
@@ -993,8 +1036,10 @@ func _done() -> void:
 	state = "busy"
 	hud.hide_menu()
 	hud.hide_list()
-	board.clear_tiles(["move", "attack", "skill", "heal", "area"])
+	board.clear_tiles(["route", "move", "attack", "skill", "heal", "area"])
+	_clear_hover()
 	var u := _sel
+	_actor(u).select(false)
 	_sel = null
 	if u and u.hp > 0:
 		u.acted = true
@@ -1007,5 +1052,6 @@ func _done() -> void:
 		await _wait(0.3)
 		await _end_player_turn()
 	else:
+		hud.show_end(true)
 		hud.tip(IDLE_TIP_PHONE if Device.phone() else IDLE_TIP)
 		state = "idle"

@@ -22,11 +22,12 @@ func _ready() -> void:
 	back = Backdrop.new()
 	add_child(back)
 	back.setup("camp", "night")
-	back.radius = 6.2
+	back.radius = 4.65
 	back.height = 1.1
-	back.sway = 0.25
+	back.sway = 0.10
 	var c := back.board.center()
-	back.focus = Vector3(c.x + 0.25, 1.15, c.z + 1.6)
+	back.focus = Vector3(c.x + 1.18, 0.91, c.z + 1.2)
+	back.fill_light(back.focus + Vector3(-0.9, 1.0, 2.1), 2.6)
 	Sfx.music("camp")
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -47,7 +48,10 @@ func _ready() -> void:
 	t.text = "营地"
 	t.add_theme_font_size_override("font_size", 24)
 	t.add_theme_color_override("font_color", Hud.GOLD)
-	hv.add_child(t)
+	var heading := HBoxContainer.new()
+	heading.add_child(Hud.Insignia.new("crown", 30))
+	heading.add_child(t)
+	hv.add_child(heading)
 	var nx := Label.new()
 	nx.text = "下一战：%s　%s" % [next.get("chapter", ""), next.get("title", "")]
 	nx.add_theme_font_size_override("font_size", 16)
@@ -60,7 +64,7 @@ func _ready() -> void:
 	root.add_child(head)
 	# The party, down the left.
 	var lp := PanelContainer.new()
-	lp.position = Vector2(14, 124)
+	lp.position = Vector2(14, 138)
 	_left = VBoxContainer.new()
 	_left.add_theme_constant_override("separation", 6)
 	var ls := ScrollContainer.new()
@@ -81,7 +85,8 @@ func _ready() -> void:
 	sc.add_child(_right)
 	rp.add_child(sc)
 	root.add_child(rp)
-	var go := Hud.button("出　征  ▶", 220)
+	var go := Hud.button("出　征", 220)
+	Hud.primary(go)
 	go.add_theme_font_size_override("font_size", 24)
 	Hud.pin(go, Control.PRESET_BOTTOM_RIGHT, -14, -14)
 	go.pressed.connect(func() -> void: leave.emit("battle"))
@@ -149,10 +154,13 @@ func _refresh() -> void:
 	for i in Save.order.size():
 		var id := str(Save.order[i])
 		var u := _unit(id)
-		var b := Hud.button("%s%s　%s Lv%d" % ["▶ " if id == _who else "", u.name, Rules.class_title(u), u.lv], 250)
+		var b := Hud.button("%s　%s Lv%d" % [u.name, Rules.class_title(u), u.lv], 250)
+		if id == _who:
+			Hud.primary(b)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if i >= cap:
-			b.add_theme_color_override("font_color", Hud.DIM)
+			if id != _who:
+				b.add_theme_color_override("font_color", Hud.DIM)
 			b.text += "（留守）"
 		b.pressed.connect(func() -> void:
 			_who = id
@@ -161,7 +169,9 @@ func _refresh() -> void:
 			_refresh())
 		_left.add_child(b)
 	if Save.order.size() > cap:
-		_left.add_child(_label("前 %d 人出战" % cap, 14, Hud.DIM))
+		var note := _label("前 %d 人出战" % cap, 14, Hud.DIM)
+		note.custom_minimum_size.x = 240
+		_left.add_child(note)
 	for c in _right.get_children():
 		c.queue_free()
 	var tabs := HBoxContainer.new()
@@ -169,7 +179,7 @@ func _refresh() -> void:
 	for t in [["hero", "角色"], ["shop", "商人"], ["bag", "行囊"]]:
 		var b := Hud.button(t[1], 134)
 		if _tab == t[0]:
-			b.add_theme_color_override("font_color", Hud.GOLD)
+			Hud.primary(b)
 		var key: String = t[0]
 		b.pressed.connect(func() -> void:
 			_tab = key
@@ -194,7 +204,10 @@ func _figure() -> void:
 	_shown = key
 	back.clear_figures()
 	var h: Dictionary = DB.heroes[_who]
-	back.add_figure(Looks.build(u.cls, u.tier, u.path if u.path != "" else "a", "player", h.get("look", {}), Rules.weapon_kind(u)), Vector2(back.focus.x - 0.25, back.focus.z), 0.25)
+	var figure := back.add_figure(Looks.build(u.cls, u.tier, u.path if u.path != "" else "a", "player", h.get("look", {}), Rules.weapon_kind(u)), Vector2(back.focus.x - 0.42, back.focus.z), 0.25)
+	var tw := figure.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(figure, "rotation:y", 0.25, 0.4).from(-0.26)
+	Hud.reveal(_right)
 
 ## Promotions still open: someone joined late, or the save is from before the tree.
 func settle_paths(auto := false) -> void:
