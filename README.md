@@ -19,7 +19,8 @@ European medieval world, and every fight played out right on the map — no sepa
 |---|---|
 | ![Title](docs/ui_title.jpg) | ![Movement and terrain preview](docs/s1_move_route.jpg) |
 | ![Commands](docs/s1_move_menu.jpg) | ![Combat on the map](docs/s1_attack_2.jpg) |
-| ![Thunder strike](docs/s4_thunder.jpg) | ![Camp](docs/ui_camp.jpg) |
+| ![Thunder strike](docs/s4_thunder.jpg) | ![Camp on mobile](docs/ui_camp.jpg) |
+| ![Promotion previews](docs/ui_path.jpg) | ![Promotion tree](docs/ui_tree.jpg) |
 
 ## Play
 
@@ -59,6 +60,7 @@ To work on the game, open the folder in **Godot 4.6** and press Play.
 python3 tools/validate.py
 godot --headless --path . --import
 godot --headless --fixed-fps 60 --path . res://tests/presentation.tscn  # motion, release cues and effect cleanup
+godot --headless --fixed-fps 60 --path . res://tests/presentation.tscn -- --phone
 godot --headless --path . res://tests/orders.tscn     # drives a battle through the player's controls
 godot --headless --path . res://tests/autoplay.tscn   # every stage, AI against AI
 godot --headless --path . -- --auto                    # the whole game from new game to ending
@@ -66,12 +68,13 @@ godot --headless --path . -- --auto                    # the whole game from new
 
 For a visual check with Xvfb and software Vulkan, set `VK_ICD_FILENAMES` to the
 Lavapipe ICD on your machine. The following examples capture the route, run and
-command menu, then a thunder cast. Use a skill ID from `data/skills.json` to
+command menu, a thunder cast and two mobile promotion screens. Use a skill ID from `data/skills.json` to
 inspect a specific effect.
 
 ```sh
 bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=move --out=/tmp
 bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=4 --do=skill --spell=thunder --out=/tmp
+bash tools/shot.sh res://tests/ui_shot.tscn --rendering-method mobile -- --phone --what=path,tree --out=/tmp
 ```
 
 ## Making your own campaign
