@@ -18,6 +18,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - name: Tools
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick > /dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           curl -sSfL -o g.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
@@ -51,8 +52,6 @@ jobs:
           adb=$ANDROID_HOME/platform-tools/adb
           $ANDROID_HOME/emulator/emulator -accel-check || true
           timeout 420 $adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 emu.log; cp emu.log out/; exit 1; }
-          sleep 45      # a device that has just booted is still changing its configuration
-          $adb install build/emu.apk
           app=app.ashencrown.tactics
           start() { $adb shell am start -W -n $app/com.godot.game.GodotAppLauncher | grep -E "Status|TotalTime"; }
           # A small copy of the screen, in the log as text.
@@ -61,15 +60,18 @@ jobs:
             convert out/$1.png -resize 800x800 -quality 70 out/$1.jpg
             echo "::group::SHOT $1"; echo "SHOT-BEGIN $1"; base64 -w 180 out/$1.jpg; echo "SHOT-END"; echo "::endgroup::"
           }
-          # Cold starts: each must still be running a while later.
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/aapt2 dump xmltree build/emu.apk --file AndroidManifest.xml | grep -E "E: activity|configChanges|launchMode|screenOrientation|targetSdk|resizeable"
+          # Clean installs, the first right after boot and the rest on a settled device; then
+          # cold starts. Each must still be running a while later. The event log says which
+          # change of configuration (a bit mask) made Android rebuild the window, if it did.
           bad=0
-          for i in 1 2 3 4; do
-            $adb shell am force-stop $app; $adb logcat -c; sleep 2; start; sleep 25
-            if $adb shell pidof $app > /dev/null; then echo "START $i running"; else
-              echo "START $i died"; bad=$((bad + 1))
-              $adb logcat -d > out/died_$i.txt
-              grep -E "relaunch|onfiguration|Godot|godot|Fatal|DEBUG  :" out/died_$i.txt | cut -c1-400 | head -50
-            fi
+          for i in install install install install again again; do
+            if [ $i = install ]; then $adb uninstall $app > /dev/null || true; $adb install --no-incremental build/emu.apk | tail -1; fi
+            $adb shell am force-stop $app; $adb logcat -b all -c; sleep 2; echo "UP $($adb shell cat /proc/uptime)"; start; sleep 25
+            if $adb shell pidof $app > /dev/null; then echo "START $i running"; else echo "START $i died"; bad=$((bad + 1)); fi
+            $adb logcat -b events -d | grep -E "wm_relaunch|configuration_changed|wm_destroy" | cut -c1-300 | tail -12
+            [ $i = install ] && sleep 40
           done
           echo "STARTS bad=$bad"
           $adb shell pidof $app > /dev/null || start
