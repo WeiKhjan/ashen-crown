@@ -162,6 +162,10 @@ func _sky() -> void:
 	sun.directional_shadow_max_distance = 70.0
 	sun.shadow_bias = 0.04
 	sun.shadow_blur = 1.4
+	if Device.phone():
+		# Every layer draws the woods again, which is most of the work in a frame.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 46.0
 	add_child(sun)
 	# A cool edge opposite the sun keeps silhouettes legible at dusk.
 	var fill := DirectionalLight3D.new()
@@ -568,23 +572,44 @@ func _model(nm: String) -> Dictionary:
 	_models[nm] = {"parts": parts, "h": maxf(box.size.y, 0.01), "w": maxf(maxf(box.size.x, box.size.z), 0.01)}
 	return _models[nm]
 
+## Many copies of one model, in patches. One batch over the whole map would always be drawn
+## in full detail, seen or not; a patch is skipped off screen and simplified far away.
 func _scatter(nm: String, places: Array, shadows := true) -> void:
 	if places.is_empty():
 		return
-	var model := _model(nm)
-	for part in model["parts"]:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = part[0]
-		mm.instance_count = places.size()
-		for i in places.size():
-			mm.set_instance_transform(i, (places[i] as Transform3D) * (part[1] as Transform3D))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = nm
-		mmi.multimesh = mm
-		if not shadows:
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mmi)
+	var phone := Device.phone()
+	var small := nm.begins_with("Grass") or nm.begins_with("Flower")
+	var side := 12.0 if phone else 8.0
+	var patches := {}
+	for i in places.size():
+		if phone and small and i % 2:
+			continue
+		var at: Vector3 = (places[i] as Transform3D).origin
+		var key := Vector3i(floori(at.x / side), floori(at.z / side), 0)
+		if phone and shadows:
+			# On a phone only what stands on the map, or right beside it, casts a shadow.
+			key.z = 0 if Rect2(0, 0, f.w * TILE, f.h * TILE).grow(TILE * 1.5).has_point(Vector2(at.x, at.z)) else 1
+		if not patches.has(key):
+			patches[key] = []
+		patches[key].append(places[i])
+	for part in _model(nm)["parts"]:
+		for key in patches:
+			var lot: Array = patches[key]
+			var mid := Vector3((key.x + 0.5) * side, 0, (key.y + 0.5) * side)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part[0]
+			mm.instance_count = lot.size()
+			for i in lot.size():
+				var t: Transform3D = lot[i]
+				mm.set_instance_transform(i, Transform3D(t.basis, t.origin - mid) * (part[1] as Transform3D))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = nm
+			mmi.multimesh = mm
+			mmi.position = mid
+			if not shadows or key.z == 1:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mmi)
 
 func _place(nm: String, wx: float, wz: float, tall: float, by_width := false) -> Transform3D:
 	var model := _model(nm)

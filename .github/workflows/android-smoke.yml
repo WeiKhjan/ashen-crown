@@ -55,7 +55,7 @@ jobs:
             sed -i "s#^run/main_scene=.*#run/main_scene=\"res://tests/$2.tscn\"#" project.godot
             godot --headless --path . --export-debug Android build/$1.apk
           }
-          test_build ui ui_shot "--out=user:/ --what=title,camp"
+          test_build probe probe "--out=user:/"
           test_build fight battle_shot "--out=user:/ --stage=1 --do=select"
           cp presets.bak export_presets.cfg; cp project.bak project.godot
           # A control: the smallest possible Godot app with the same renderer.
@@ -92,16 +92,17 @@ jobs:
           put() { $adb uninstall $app > /dev/null 2>&1 || true; $adb install --no-incremental build/$1.apk | tail -1; $adb logcat -c; start; }
           godot_log() { $adb logcat -d | grep -E " godot |Fatal signal" | cut -c1-220 | uniq -s 33 | sed 's/^/START log /' | head -12; }
           sleep 60     # right after boot Android still reloads its own resources, which rebuilds windows
+          $adb shell wm size 576x1280; sleep 5     # fewer pixels: there is no GPU here
           bad=0
           # 1. The control: if even this is black, the emulator does not show Vulkan at all.
           app=app.ashencrown.control; put control; sleep 30; shot screen_control
           echo "START control screen $(colours out/screen_control.png) colours"; godot_log
           $adb uninstall $app > /dev/null; app=app.ashencrown.tactics
           # 2. What the game draws, saved by the game.
-          for v in ui fight; do
+          for v in probe fight; do
             put $v
-            for i in $(seq 1 24); do sleep 10; $adb logcat -d | grep -q "SHOT .*\(camp\|select\)" && break; done
-            echo "START $v after $((i * 10))s"; godot_log; found=0
+            for i in $(seq 1 30); do sleep 10; $adb logcat -d | grep -q "SHOT .*select\|PROBE .*DONE" && break; done
+            echo "START $v after $((i * 10))s"; godot_log; $adb logcat -d | grep -E "PROBE|SHOT" | sed "s/^/START /" | cut -c1-160; found=0
             for f in $($adb shell run-as $app find files -name '*.png' | tr -d '\r'); do
               n=drawn_$(basename $f .png); found=1
               $adb exec-out run-as $app cat $f > out/$n.png; convert out/$n.png -resize 800x800 -quality 70 out/$n.jpg
@@ -111,7 +112,9 @@ jobs:
             [ $found = 1 ] || { echo "START $v saved nothing"; bad=1; }
           done
           # 3. The build itself: it starts, stays up and is in landscape.
-          put emu; sleep 60; shot screen_emu
+          put emu
+          for i in $(seq 1 10); do sleep 12; $adb exec-out screencap -p > out/wait.png; [ "$(colours out/wait.png)" -gt 1000 ] && break; done
+          shot screen_emu; echo "START emu waited $((i * 12))s"; [ "$(colours out/screen_emu.png)" -gt 1000 ] || bad=1
           echo "START emu screen $(colours out/screen_emu.png) colours, $(identify -format '%wx%h' out/screen_emu.png)"
           $adb shell pidof $app > /dev/null && echo "START emu running" || { echo "START emu died"; bad=1; }
           godot_log
