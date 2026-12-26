@@ -19,6 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      - name: Signing key present
+        env:
+          ANDROID_SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: |
+          [ -n "$ANDROID_SIGNING" ] || { echo "::error::The repository secret ANDROID_SIGNING is not set"; exit 1; }
+          printf '%s' "${ANDROID_SIGNING#*:}" | base64 -d > $RUNNER_TEMP/k 2> /dev/null || { echo "::error::ANDROID_SIGNING is not complete"; exit 1; }
+          keytool -list -keystore $RUNNER_TEMP/k -storepass "${ANDROID_SIGNING%%:*}" -alias ashencrown > /dev/null || { echo "::error::ANDROID_SIGNING does not open"; exit 1; }
+          rm $RUNNER_TEMP/k
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
