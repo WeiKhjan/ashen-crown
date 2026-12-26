@@ -51,21 +51,39 @@ jobs:
           adb=$ANDROID_HOME/platform-tools/adb
           $ANDROID_HOME/emulator/emulator -accel-check || true
           timeout 420 $adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 emu.log; cp emu.log out/; exit 1; }
+          sleep 45      # a device that has just booted is still changing its configuration
           $adb install build/emu.apk
-          $adb logcat -c
-          mkdir -p out
-          $adb shell monkey -p app.ashencrown.tactics -c android.intent.category.LAUNCHER 1
-          for i in 1 2 3 4; do sleep 30; $adb exec-out screencap -p > out/title_$i.png; done
+          app=app.ashencrown.tactics
+          start() { $adb shell am start -W -n $app/com.godot.game.GodotAppLauncher | grep -E "Status|TotalTime"; }
+          # A small copy of the screen, in the log as text.
+          shot() {
+            $adb exec-out screencap -p > out/$1.png
+            convert out/$1.png -resize 800x800 -quality 70 out/$1.jpg
+            echo "::group::SHOT $1"; echo "SHOT-BEGIN $1"; base64 -w 180 out/$1.jpg; echo "SHOT-END"; echo "::endgroup::"
+          }
+          # Cold starts: each must still be running a while later.
+          bad=0
+          for i in 1 2 3 4; do
+            $adb shell am force-stop $app; $adb logcat -c; sleep 2; start; sleep 25
+            if $adb shell pidof $app > /dev/null; then echo "START $i running"; else
+              echo "START $i died"; bad=$((bad + 1))
+              $adb logcat -d > out/died_$i.txt
+              grep -E "relaunch|onfiguration|Godot|godot|Fatal|DEBUG  :" out/died_$i.txt | cut -c1-400 | head -50
+            fi
+          done
+          echo "STARTS bad=$bad"
+          $adb shell pidof $app > /dev/null || start
+          sleep 60; shot title
           read W H < <($adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | awk -Fx '{ if ($1>$2) print $1,$2; else print $2,$1 }')
           tap() { $adb shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); }
-          tap 215 587; sleep 25; $adb exec-out screencap -p > out/after_new.png     # 新的旅程
-          tap 940 60; sleep 60; $adb exec-out screencap -p > out/after_skip.png     # 跳过
-          tap 940 60; sleep 45; $adb exec-out screencap -p > out/battle.png
-          $adb logcat -d > out/logcat.txt
-          cp emu.log out/
-          grep -iE "godot|FATAL|vulkan" out/logcat.txt | head -60
-          $adb shell pidof app.ashencrown.tactics || { echo "::error::the game is no longer running"; exit 1; }
+          tap 215 587; sleep 30; shot story     # new journey
+          tap 940 60; sleep 75; shot battle_dialog     # skip
+          tap 940 60; sleep 45; shot battle
+          $adb logcat -d > out/logcat.txt; cp emu.log out/
+          grep -E " godot |Fatal signal|FATAL" out/logcat.txt | cut -c1-240 | head -40
+          $adb shell pidof $app || { echo "::error::the game is no longer running"; exit 1; }
           ! grep -E "SCRIPT ERROR|Fatal signal" out/logcat.txt
+          [ $bad = 0 ]
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-smoke, path: out, retention-days: 5 }
