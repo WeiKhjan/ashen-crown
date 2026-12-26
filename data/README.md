@@ -8,11 +8,19 @@ Everything the story and battles are made of lives here as JSON, separate from t
 | `classes.json` | Classes: weapon type, move type, base stats, growth per level, tier names by level, skills learned before the first promotion |
 | `paths.json` | The promotion tree of each hero class: `a`/`b` at the second tier, then `aa`/`ab`/`ba`/`bb`. Each has a name, description, growth, one-time `promo` bonus, skills, and optional `range`, `mov`, `crit`, `avoid`, `regen` |
 | `skills.json` | Skills and spells |
-| `items.json` | Weapons, armour, accessories, consumables |
+| `items.json` | Weapons, body armour and robes, helmets, boots, accessories, consumables |
 | `heroes.json` | The player's heroes |
 | `npcs.json` | Named villains and bystanders (name + look), used for portraits and as `"npc"` on an enemy |
 | `story.json` | Title, prologue, endings |
 | `stages/NN.json` | One battle each, played in order of `no` |
+
+## Equipment and illustrations
+
+Every item has a picture at `assets/items/<id>.svg`. The five equipment slots are `weapon`, `armor`,
+`helmet`, `boots` and `acc`. Robes occupy the body armour slot. Helmets and boots default to empty
+for older saves. For visible gear, `colors` contains two hex swatches for the primary material and
+trim. Weapon `rank` controls dimensions and ornament, and `style` selects the helmet or boot material.
+The class and promotion still supply the base outfit. Use `scripts/looks.gd` for item-specific details.
 
 ## Stage file
 

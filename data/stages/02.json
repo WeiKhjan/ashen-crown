@@ -56,5 +56,5 @@
     ["茜拉", "我尽量。", "sera"]
   ],
   "reward": {"gold": 400, "items": ["herb", "potion"]},
-  "shop": ["herb", "potion", "antidote", "ironSword", "ironLance", "handAxe", "shortBow", "oakStaff", "paddedCoat", "leatherArmor"]
+  "shop": ["herb", "potion", "antidote", "ironSword", "ironLance", "handAxe", "shortBow", "oakStaff", "paddedCoat", "leatherArmor", "watchHelm", "trailBoots"]
 }

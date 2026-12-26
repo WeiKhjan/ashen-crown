@@ -75,5 +75,5 @@
     ["院长玛尔塔", "算出差。活着回来，我再罚你。", "abbess"]
   ],
   "reward": {"gold": 700, "items": ["ether", "potion"]},
-  "shop": ["herb", "potion", "ether", "antidote", "ironSword", "steelSword", "ironLance", "steelLance", "handAxe", "battleAxe", "longBow", "oakStaff", "mace", "leatherArmor", "chainMail", "robe", "furCloak"]
+  "shop": ["herb", "potion", "ether", "antidote", "ironSword", "steelSword", "ironLance", "steelLance", "handAxe", "battleAxe", "longBow", "oakStaff", "mace", "leatherArmor", "chainMail", "robe", "furCloak", "watchHelm", "trailBoots", "emberHood", "windBoots"]
 }

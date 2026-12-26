@@ -126,6 +126,61 @@ static func flare(parent: Node3D, at: Vector3, col: Color, size := 2.0, duration
 	tw.parallel().tween_property(mi.material_override, "shader_parameter/fade", 0.0, duration)
 	tw.tween_callback(mi.queue_free)
 
+## Fast expanding rays in the camera plane. Keep the core below damage text.
+static func contact(parent: Node3D, at: Vector3, col: Color, heavy := false) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * (4.1 if heavy else 2.65)
+	var mi := _sprite(parent, quad, at, col, 5.0)
+	var cam := parent.get_viewport().get_camera_3d()
+	if cam:
+		mi.global_basis = cam.global_basis
+		mi.global_position += cam.global_basis.z * 0.52
+	mi.rotate_object_local(Vector3.BACK, 0.36)
+	var duration := 0.28 if heavy else 0.19
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.14, duration).from(Vector3.ONE * 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(mi.material_override, "shader_parameter/fade", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
+
+## Motes converge on the caster at release or wind upwards on promotion.
+static func _orbit(parent: Node3D, at: Vector3, col: Color, duration: float, rising: bool) -> void:
+	var group := Node3D.new()
+	parent.add_child(group)
+	group.position = at
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.56, 0.86)
+	var count := 12 if rising else 7
+	var cam := parent.get_viewport().get_camera_3d()
+	for i in count:
+		var spark := _sprite(group, quad, Vector3.ZERO, col, 4.0)
+		if cam:
+			spark.global_basis = cam.global_basis
+	var tw := group.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		for i in count:
+			var spark := group.get_child(i) as MeshInstance3D
+			var phase := TAU * i / count + t * (4.8 if rising else -3.4)
+			var radius := 1.14 + sin(t * PI) * 0.23 if rising else 1.7 - t * 1.48
+			var h := t * (3.5 if rising else 1.5) + 0.16 * (i % 3)
+			spark.position = Vector3(cos(phase) * radius, h, sin(phase) * radius)
+			spark.scale = Vector3.ONE * maxf(0.001, sin(t * PI) * (0.94 if rising else 0.82)), 0.0, 1.0, duration)
+	tw.tween_callback(group.queue_free)
+
+static func level_up(parent: Node3D, at: Vector3, promoted: bool) -> void:
+	var gold := Color("ffbf42") if promoted else Color("ffe090")
+	seal(parent, at, gold, 1.7, 0.86)
+	_orbit(parent, at, gold, 1.12, true)
+	ring(parent, at, gold, 1.54, 0.72, 2.3)
+	flash(parent, at + Vector3.UP * 1.8, gold, 4.0, 0.85)
+	sparks(parent, at + Vector3.UP * 0.32, gold, 26, 2.0, 0.96, 0.085, 5.8)
+	if promoted:
+		pillar(parent, at, Color("fff4b2"), 0.72, 0.55)
+	var tw := parent.create_tween()
+	tw.tween_interval(0.24)
+	tw.tween_callback(func() -> void:
+		ring(parent, at, gold, 2.4, 0.61)
+		flare(parent, at + Vector3.UP * 2.75, gold, 2.4, 0.48))
+
 static func seal(parent: Node3D, at: Vector3, col: Color, radius: float, hold: float) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * radius * 2.0
@@ -141,6 +196,7 @@ static func seal(parent: Node3D, at: Vector3, col: Color, radius: float, hold: f
 static func charge(parent: Node3D, kind: String, at: Vector3, release: float, magic: bool) -> void:
 	var col := color_of(kind)
 	if magic:
+		_orbit(parent, at, col, release, false)
 		seal(parent, at, col, 1.38, release)
 		var light := OmniLight3D.new()
 		light.position = at + Vector3.UP * 1.5
@@ -319,6 +375,12 @@ static func bolt(parent: Node3D, from: Vector3, to: Vector3, col: Color, dur: fl
 	mi.position = from
 	parent.add_child(mi)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var halo := QuadMesh.new()
+	halo.size = Vector2.ONE * s.radius * 7.0
+	var glow := _sprite(mi, halo, Vector3.ZERO, col, 4.0)
+	var cam := parent.get_viewport().get_camera_3d()
+	if cam:
+		glow.global_basis = cam.global_basis
 	var tail := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
 	cone.top_radius = s.radius
@@ -341,9 +403,9 @@ static func bolt(parent: Node3D, from: Vector3, to: Vector3, col: Color, dur: fl
 	tw.tween_callback(mi.queue_free)
 
 ## Rotate around the balance point. Finish tip-first along the descending tangent.
-static func knife(parent: Node3D, from: Vector3, to: Vector3) -> void:
+static func knife(parent: Node3D, from: Vector3, to: Vector3, weapon := "") -> void:
 	var pivot := Node3D.new()
-	var blade := Chibi.weapon("dagger", {"blade": Color("d8f3ff")})
+	var blade := Chibi.weapon("dagger", Looks.weapon_finish(weapon))
 	blade.scale *= 1.6
 	blade.position.y = -0.23
 	pivot.add_child(blade)
@@ -397,7 +459,7 @@ static func arrow(parent: Node3D, from: Vector3, to: Vector3, dur: float, delay 
 	tw.tween_callback(mi.queue_free)
 
 ## The show for a skill: from the caster to each struck point. Returns seconds until it lands.
-static func spell(parent: Node3D, kind: String, from: Vector3, points: Array, hand: Vector3) -> float:
+static func spell(parent: Node3D, kind: String, from: Vector3, points: Array, hand: Vector3, weapon := "") -> float:
 	var s: Dictionary = SPELL.get(kind, SPELL["fire"])
 	var col := Color(str(s["col"]))
 	var big: bool = s.get("big", false)
@@ -414,7 +476,7 @@ static func spell(parent: Node3D, kind: String, from: Vector3, points: Array, ha
 		"knife":
 			land = KNIFE_TIME
 			for p in points:
-				knife(parent, hand, p + Vector3.UP * 0.92)
+				knife(parent, hand, p + Vector3.UP * 0.92, weapon)
 		"burst":
 			land = 0.38
 			for p in points:
@@ -455,7 +517,12 @@ static func impact(parent: Node3D, kind: String, at: Vector3, source: Vector3) -
 	var center := at + Vector3.UP
 	var dir := at - source
 	var yaw := atan2(dir.x, dir.z)
-	flare(parent, center, col, 3.8 if big else 2.3)
+	if kind in ["heal", "buff", "debuff", "smoke"]:
+		flare(parent, center, col, 2.3)
+	else:
+		contact(parent, center, col, big or kind in ["thunder", "cross", "holy", "void"])
+	if big or kind in ["thunder", "quake", "bash"]:
+		ring(parent, at, col, 2.05, 0.38, 0.75)
 	match kind:
 		"slash", "cross":
 			var origin := center - dir.normalized() * 0.86
@@ -493,22 +560,22 @@ static func impact(parent: Node3D, kind: String, at: Vector3, source: Vector3) -
 			sparks(parent, at + Vector3(0, 0.7, 0), col, 6, 2.0, 0.3, 0.06)
 
 ## Each planted foot leaves a short, terrain-specific trace.
-static func footfall(parent: Node3D, at: Vector3, tile: String) -> void:
+static func footfall(parent: Node3D, at: Vector3, tile: String, direction := Vector3.ZERO) -> void:
 	var stone := tile in ["C", "A", "B", "K", "V"]
 	Sfx.play("step_stone" if stone else "step_soft", 1.0, -5.0)
 	if tile == "T":
 		ring(parent, at + Vector3.UP * 0.12, Color("a7edff"), 0.54, 0.42)
-	elif not stone:
+	else:
 		var dust := CPUParticles3D.new()
 		dust.one_shot = true
-		dust.amount = 6
+		dust.amount = 3 if stone else 7
 		dust.lifetime = 0.32
 		dust.explosiveness = 1.0
-		dust.direction = Vector3.UP
-		dust.spread = 65
+		dust.direction = (Vector3.UP - direction * 0.9).normalized()
+		dust.spread = 42
 		dust.gravity = Vector3.DOWN * 4.0
 		dust.initial_velocity_min = 0.55
-		dust.initial_velocity_max = 1.3
+		dust.initial_velocity_max = 1.7
 		var mesh := SphereMesh.new()
 		mesh.radius = 0.07
 		mesh.height = 0.12
@@ -516,7 +583,7 @@ static func footfall(parent: Node3D, at: Vector3, tile: String) -> void:
 		mesh.rings = 2
 		dust.mesh = mesh
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color("eaf5ff") if tile == "N" else Color("dbc390")
+		m.albedo_color = Color("eaf5ff") if tile == "N" else Color("9b9c99" if stone else "dbc390")
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.vertex_color_use_as_albedo = true
 		dust.material_override = m

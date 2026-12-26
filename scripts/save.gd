@@ -67,6 +67,11 @@ func restore() -> bool:
 	bag = d.get("bag", {})
 	stage = int(d.get("stage", 0))
 	shop = d.get("shop", [])
+	# Older saves store a snapshot of the merchant from the previous chapter.
+	if stage > 0 and stage <= DB.stages.size():
+		for item in DB.stages[stage - 1].get("shop", []):
+			if DB.items[item].type in ["boots", "helmet"] and not shop.has(item):
+				shop.append(item)
 	flags = d.get("flags", {})
 	for k in d.get("opts", {}):
 		opts[k] = d["opts"][k]

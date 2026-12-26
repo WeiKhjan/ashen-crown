@@ -30,10 +30,24 @@ for cid, tree in paths.items():
                 mp += int(([c] + nodes)[rank]['growth']['mp'])
             mp += sum(n['promo'].get('mp', 0) for n, t in zip(nodes, c['tiers'][1:]) if lv >= t['lv'])
             if sk in skills and skills[sk]['mp'] > mp: err(cid, f"{way}: {sk} costs {skills[sk]['mp']} MP at level {lv}, an unlucky hero has {mp}")
+pictures = {}
+for item_id, item in items.items():
+    icon = os.path.join(root, '..', 'assets', 'items', item_id + '.svg')
+    if not os.path.isfile(icon):
+        err(item_id, 'missing inventory illustration')
+    else:
+        with open(icon, 'rb') as f:
+            picture = f.read()
+        if picture in pictures: err(item_id, 'same illustration as ' + pictures[picture])
+        pictures[picture] = item_id
+    if item['type'] in ('weapon', 'armor', 'helmet', 'boots') and len(item.get('colors', [])) != 2:
+        err(item_id, 'needs primary and trim colors')
+    if item['type'] == 'weapon' and not item.get('rank'):
+        err(item_id, 'missing weapon rank')
 for hid, h in heroes.items():
     if h['cls'] not in classes: err(hid, 'unknown class')
     if h['cls'] not in paths: err(hid, 'class has no promotion tree')
-    for k in ['weapon', 'armor']:
+    for k in ['weapon', 'armor', 'helmet', 'boots', 'acc']:
         if h.get(k) and h[k] not in items: err(hid, f'unknown item {h[k]}')
 def walkable(t, mv='foot'): return terrain[t]['cost'][mv] < 99
 def check_lines(where, lines):

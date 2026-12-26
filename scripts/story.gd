@@ -25,10 +25,9 @@ func stage(kind: String, mood: String) -> void:
 	var n := 0
 	for id in Save.order:
 		var rec: Dictionary = Save.party[id]
-		var h: Dictionary = DB.heroes[id]
 		var u := Rules.unit_from_hero(rec)
 		var c := back.board.center()
-		back.add_figure(Looks.build(u.cls, u.tier, u.path if u.path != "" else "a", "player", h.get("look", {}), Rules.weapon_kind(u)), Vector2(c.x + (n - (Save.order.size() - 1) * 0.5) * 1.27, c.z + 1.5 + (n % 2) * 0.9))
+		back.add_figure(Looks.for_unit(u), Vector2(c.x + (n - (Save.order.size() - 1) * 0.5) * 1.27, c.z + 1.5 + (n % 2) * 0.9))
 		n += 1
 
 func tell(kind: String, mood: String, lines: Array) -> void:

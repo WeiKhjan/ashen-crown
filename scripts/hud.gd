@@ -26,6 +26,7 @@ var root: Control
 var _edges: ShaderMaterial
 var _top: Label
 var _goal: Label
+var _legend: HBoxContainer
 var _turn: Label
 var _card: PanelContainer
 var _portrait: TextureRect
@@ -175,6 +176,17 @@ func _ready() -> void:
 	objective.add_child(_turn)
 	objective.add_child(_goal)
 	hv.add_child(objective)
+	_legend = HBoxContainer.new()
+	_legend.add_theme_constant_override("separation", 6)
+	for entry in [["移动", Color("68baff")], ["普攻", Color("ff5561")], ["技能", Color("ffdd32")]]:
+		var swatch := ColorRect.new()
+		swatch.color = entry[1]
+		swatch.custom_minimum_size = Vector2(14, 14)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_legend.add_child(swatch)
+		_legend.add_child(_stat_cell(entry[0], 44, INK, 15))
+	_legend.visible = false
+	hv.add_child(_legend)
 	head.add_child(hv)
 	root.add_child(head)
 	_end = button("结束回合", 130)
@@ -332,6 +344,12 @@ func _input(e: InputEvent) -> void:
 func bare() -> void:
 	_head.visible = false
 
+func show_ranges(mode: String) -> void:
+	_legend.visible = mode in ["move", "menu", "danger"]
+	(_legend.get_child(0) as ColorRect).color = Color("cb97ff") if mode == "danger" else Color("68baff")
+	for i in 2:
+		_legend.get_child(i).visible = mode in ["move", "danger"]
+
 func set_stage(title: String, goal: String) -> void:
 	_top.text = title
 	_goal.text = "目标：" + goal
@@ -392,7 +410,7 @@ func show_unit(u: Unit, f: Field) -> void:
 		return
 	var team_col: String = {"player": "6ab0ff", "ally": "7ade96", "enemy": "ff7a6e"}[u.team]
 	# Share identical enemy looks, but keep promoted hero portraits distinct.
-	var key := "unit_%d" % hash([u.team, u.cls, u.tier, u.path, u.look])
+	var key := "unit_%d" % hash([u.team, u.cls, u.tier, u.path, u.look, u.gear_ids()])
 	_portrait.texture = face(key, u)
 	_portrait.visible = _portrait.texture != null
 	_card_title.text = "[font_size=22][color=#%s]%s[/color][/font_size]　[font_size=16]%s　Lv %d[/font_size]" % [team_col, u.name, Rules.class_title(u), u.lv]
@@ -401,11 +419,11 @@ func show_unit(u: Unit, f: Field) -> void:
 	var t := ""
 	t += "[color=#bbc6d1]攻[/color] %d　[color=#bbc6d1]防[/color] %d　[color=#bbc6d1]法[/color] %d　[color=#bbc6d1]敏[/color] %d　[color=#bbc6d1]移[/color] %d\n" % [Rules.atk_of(u), Rules.def_of(u), Rules.mag_of(u), Rules.spd_of(u), Rules.mov_of(u)]
 	var gear := []
-	for it in [u.weapon, u.armor, u.acc]:
+	for it in u.gear_ids():
 		if it != "" and DB.items.has(it):
-			gear.append(str(DB.items[it]["name"]))
-	if not gear.is_empty():
-		t += "[color=#bbc6d1]%s[/color]\n" % "　".join(gear)
+			gear.append("[img=22x22]res://assets/items/%s.svg[/img] %s" % [it, DB.items[it].name])
+	for i in range(0, gear.size(), 3):
+		t += "[color=#bbc6d1]%s[/color]\n" % "　".join(gear.slice(i, i + 3))
 	var notes := []
 	for k in u.status:
 		notes.append("[color=#d9a0ff]%s[/color]" % Rules.STATUS_NAME.get(k, k))
@@ -441,6 +459,9 @@ func show_menu(items: Array) -> void:
 func hide_menu() -> void:
 	_menu.visible = false
 
+static func item_icon(id: String) -> Texture2D:
+	return load("res://assets/items/%s.svg" % id) as Texture2D
+
 ## A pick list (skills, items): rows are {id, label, sub, on}. Emits picked(id), or "" to go back.
 func show_list(title: String, rows: Array) -> void:
 	hide_menu()
@@ -458,6 +479,10 @@ func show_list(title: String, rows: Array) -> void:
 		b.disabled = not r.get("on", true)
 		b.tooltip_text = str(r.get("sub", ""))
 		var id := str(r["id"])
+		if DB.items.has(id):
+			b.icon = item_icon(id)
+			b.expand_icon = true
+			b.add_theme_constant_override("icon_max_width", 32)
 		b.pressed.connect(func() -> void: picked.emit(id))
 		v.add_child(b)
 		if r.has("sub"):
@@ -605,12 +630,10 @@ func face(key: String, unit: Unit = null) -> Texture2D:
 		return (_faces[key] as SubViewport).get_texture()
 	var look := {}
 	if unit:
-		look = Looks.build(unit.cls, unit.tier, unit.path if unit.path != "" else "a", unit.team, unit.look, "")
+		look = Looks.for_unit(unit, "", false)
 	elif DB.heroes.has(key):
-		var h: Dictionary = DB.heroes[key]
-		var rec: Dictionary = Save.party.get(key, {})
-		var path := str(rec.get("path", "a"))
-		look = Looks.build(str(h["cls"]), Rules.tier_for_level(str(h["cls"]), int(rec.get("lv", h["lv"]))), path if path != "" else "a", "player", h.get("look", {}), "")
+		var rec: Dictionary = Save.party[key] if Save.party.has(key) else Rules.new_hero(key)
+		look = Looks.for_unit(Rules.unit_from_hero(rec), "", false)
 	elif DB.npcs.has(key):
 		var n: Dictionary = DB.npcs[key]
 		look = Looks.build(str(n.get("cls", "warlord")), int(n.get("tier", 0)), "a", str(n.get("team", "enemy")), n.get("look", {}), "")
@@ -767,17 +790,85 @@ func _ask(title: String, r: Control, wide: float, buttons: Array, branches := fa
 	_modal = null
 	return i
 
+func _showcase(look: Dictionary, accent: Color) -> Control:
+	var vp := _figure(look, Vector2i(280, 480), true)
+	_views.append(vp)
+	var seal := ColorRect.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/heraldry.gdshader")
+	mat.set_shader_parameter("accent", accent)
+	seal.material = mat
+	seal.custom_minimum_size = Vector2(140, 240)
+	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pic := TextureRect.new()
+	pic.texture = vp.get_texture()
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seal.add_child(pic)
+	return seal
+
+func _clear_showcase() -> void:
+	for vp in _views:
+		vp.queue_free()
+	_views = []
+
+func _stat_cell(text: String, width: int, tint: Color, font_size := 19) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.custom_minimum_size.x = width
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	return label
+
 func level_up(u: Unit, res: Dictionary, title := "") -> void:
-	var rows := ""
+	if quiet:
+		return
+	var panel := HBoxContainer.new()
+	panel.add_theme_constant_override("separation", 22)
+	var hero := VBoxContainer.new()
+	hero.alignment = BoxContainer.ALIGNMENT_CENTER
+	hero.add_child(_showcase(Looks.for_unit(u), GOLD))
+	hero.add_child(_stat_cell(u.name, 140, INK, 23))
+	panel.add_child(hero)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 5)
+	list.alignment = BoxContainer.ALIGNMENT_CENTER
+	var role := Rules.class_title(u)
+	if res.promoted:
+		role = "%s　→　%s" % [res.from_title, role]
+	list.add_child(_stat_cell(role, 360, GOLD, 22))
+	# Include equipment, never temporary battle buffs.
+	var values := {"hp": u.mhp, "mp": u.mmp, "atk": u.atk, "def": u.def, "mag": u.mag, "spd": u.spd}
 	for k in Rules.STATS:
-		var v: int = {"hp": u.mhp, "mp": u.mmp, "atk": u.atk, "def": u.def, "mag": u.mag, "spd": u.spd}[k]
-		var g: int = res["gains"][k]
-		rows += "%s　[b]%d[/b]%s\n" % [Rules.STAT_NAME[k], v, ("　[color=#7dff9a]+%d[/color]" % g) if g > 0 else ""]
-	if res["promoted"]:
-		rows += "\n[color=#f4cc84]✦ %s 晋升为「%s」！[/color]" % [res["from_title"], Rules.class_title(u)]
-	for s in res["new_skills"]:
-		rows += "\n[color=#f4cc84]✦ 习得「%s」[/color]" % DB.skills[s]["name"]
-	await modal(title if title != "" else "%s 升到 Lv %d" % [u.name, u.lv], rows, ["好"], 320.0)
+		var total := int(values[k]) + (0 if k in ["hp", "mp"] else Rules.gear(u, k))
+		var gain := int(res.gains[k])
+		var tile := PanelContainer.new()
+		var bg := box(Color("153337") if gain > 0 else Color("172538"), Color("30555a") if gain > 0 else Color("293950"), 4)
+		bg.shadow_size = 0
+		tile.add_theme_stylebox_override("panel", bg)
+		var line := HBoxContainer.new()
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_child(_stat_cell(Rules.STAT_NAME[k], 74, INK))
+		line.add_child(_stat_cell(str(total - gain), 55, DIM))
+		line.add_child(_stat_cell("→", 32, DIM))
+		line.add_child(_stat_cell(str(total), 55, GOLD if gain else INK, 21))
+		line.add_child(_stat_cell("+%d" % gain if gain else "", 68, Color("87ffc3"), 21))
+		tile.add_child(line)
+		list.add_child(tile)
+		tile.modulate.a = 0.0
+		var delay := 0.06 * Rules.STATS.find(k)
+		tile.ready.connect(func() -> void:
+			tile.create_tween().tween_property(tile, "modulate:a", 1.0, 0.18).set_delay(delay))
+	for id in res.new_skills:
+		var sk: Dictionary = DB.skills[id]
+		list.add_child(_stat_cell("习得　%s　·　MP %d" % [sk.name, sk.mp], 360, GOLD))
+	panel.add_child(list)
+	var heading := title if title != "" else "等级提升　 Lv %d  →  %d" % [u.lv - 1, u.lv]
+	await _ask(heading, panel, 542.0, ["继续"])
+	_clear_showcase()
 
 const BRANCH_COLORS := [Color("89d9ff"), Color("ffd18c")]
 
@@ -805,23 +896,7 @@ func choose_path(u: Unit) -> String:
 		var card := _branch_card(index, width)
 		var col := HBoxContainer.new()
 		col.add_theme_constant_override("separation", 8)
-		var vp := _figure(Looks.build(u.cls, p.length(), p, "player", u.look, Rules.weapon_kind(u)), Vector2i(280, 480), true)
-		_views.append(vp)
-		var seal := ColorRect.new()
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://shaders/heraldry.gdshader")
-		mat.set_shader_parameter("accent", BRANCH_COLORS[index])
-		seal.material = mat
-		seal.custom_minimum_size = Vector2(140, 240)
-		seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var pic := TextureRect.new()
-		pic.texture = vp.get_texture()
-		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		seal.add_child(pic)
-		col.add_child(seal)
+		col.add_child(_showcase(Looks.for_unit(u, p), BRANCH_COLORS[index]))
 		var t := rich(Vector2(width - 172, 0))
 		t.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		t.text = path_text(u.cls, p, true)
@@ -829,9 +904,7 @@ func choose_path(u: Unit) -> String:
 		card.add_child(col)
 		row.add_child(card)
 	var i := await _ask("%s 的晋升　·　选择一条路" % u.name, row, wide, names, true)
-	for vp in _views:
-		vp.queue_free()
-	_views = []
+	_clear_showcase()
 	return "b" if i == 1 else "a"
 
 ## One promotion in words. `more` adds the promotions that open after it.

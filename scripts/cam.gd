@@ -16,6 +16,7 @@ var _focus_pitch := deg_to_rad(50.0)
 var _return_dist := 24.0
 var _focus_yaw := 0.0
 var _trauma := 0.0
+var _kick := Vector3.ZERO
 var slow := 6.0
 
 func _ready() -> void:
@@ -47,6 +48,12 @@ func frame_action(a: Vector3, b: Vector3) -> void:
 	_focus_pitch = deg_to_rad(lerpf(40.0, 50.0, smoothstep(2.0, 8.0, span)))
 	look((a + b) * 0.5 + Vector3.UP * 1.1, clampf(8.2 + span * 1.38, 11.5, 24.0))
 
+func frame_level(at: Vector3) -> void:
+	_return_dist = _dist_to
+	_focus_yaw = 0.32
+	_focus_pitch = deg_to_rad(24.0)
+	look(at + Vector3.UP * 1.28, 8.6)
+
 func end_action() -> void:
 	_focus_yaw = 0.0
 	_focus_pitch = deg_to_rad(50.0)
@@ -67,6 +74,12 @@ func turn(quarter: int) -> void:
 func shake(amount: float) -> void:
 	_trauma = minf(1.0, _trauma + amount)
 
+## Track the blow for an instant, then ease back independently of map rotation.
+func impact(direction: Vector3, strength: float) -> void:
+	var axis := direction.rotated(Vector3.UP, -yaw).normalized()
+	_kick = Vector3(axis.x * 0.24, 0.07, -0.74) * strength
+	shake(strength * 0.44)
+
 func _process(delta: float) -> void:
 	yaw = lerpf(yaw, _yaw_to + _focus_yaw, 1.0 - exp(-9.0 * delta))
 	if is_instance_valid(follow):
@@ -76,6 +89,7 @@ func _process(delta: float) -> void:
 	target = target.lerp(_to, k)
 	dist = lerpf(dist, _dist_to, k)
 	_trauma = maxf(0.0, _trauma - delta * 1.8)
+	_kick *= exp(-11.0 * delta)
 	_apply()
 
 func _apply() -> void:
@@ -83,4 +97,4 @@ func _apply() -> void:
 	var jolt := Vector3.ZERO
 	if _trauma > 0.0:
 		jolt = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _trauma * _trauma * 0.35
-	cam.transform = Transform3D(rot, target + rot * (Vector3(0, 0, dist) + jolt))
+	cam.transform = Transform3D(rot, target + rot * (Vector3(0, 0, dist) + jolt + _kick))

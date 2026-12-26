@@ -12,14 +12,18 @@ European medieval world, and every fight played out right on the map — no sepa
   (rout, defeat the leader, reach a point, hold out), a camp with equipment and a merchant, and two endings.
 - **Characters built in code**: one rigged body dressed in layered cloth, mail, plate and fur
   per class, rank and side, so a promotion changes how a hero looks.
+- **Equipment** changes a hero’s appearance in camp and on the field. Drag the camp model to inspect
+  the weapon, helmet, body armour or robe, and boots. The inventory has 44 illustrated items.
+- **Level gains** appear beside the hero with previous and new stats, promotion details and unlocked skills.
 
 ## Screens
 
 | | |
 |---|---|
 | ![Title](docs/ui_title.jpg) | ![Movement and terrain preview](docs/s1_move_route.jpg) |
+| ![Weapon and skill reach](docs/s1_ranges.jpg) | ![Equipment and outfits](docs/ui_camp.jpg) |
 | ![Commands](docs/s1_move_menu.jpg) | ![Combat on the map](docs/s1_attack_2.jpg) |
-| ![Thunder strike](docs/s4_thunder.jpg) | ![Camp on mobile](docs/ui_camp.jpg) |
+| ![Thunder strike](docs/s4_thunder.jpg) | ![Level gains and learned skill](docs/ui_level.jpg) |
 | ![Promotion previews](docs/ui_path.jpg) | ![Promotion tree](docs/ui_tree.jpg) |
 
 ## Play
@@ -34,12 +38,18 @@ To work on the game, open the folder in **Godot 4.6** and press Play.
 |---|---|
 | Click / tap a hero | select, hover a blue tile to preview the route and terrain bonuses, then click to move |
 | Menu | attack, skill, item, wait |
-| Click an enemy | see how far it can reach |
+| Click an enemy | preview its movement in purple and its attack and skill reach |
+| Drag a hero in camp | rotate the model to inspect the outfit |
 | Drag | pan the camera |
 | Wheel / pinch | zoom |
 | Q / E | turn the camera |
 | Right click / Esc / 取消 / Android back | step back |
 | Space | end the turn |
+
+Red tiles show normal attack reach. Yellow tiles show where an offensive skill can hit with the
+unit’s current MP, including splash damage. Split red and yellow tiles are in both ranges. Selecting
+a unit shows the combined reach from all available moves. Hover a blue tile to preview that destination
+or choose it to see the exact reach from there. Healing and support targets appear in green.
 
 ## Layout
 
@@ -49,6 +59,7 @@ To work on the game, open the folder in **Godot 4.6** and press Play.
 | `scripts/rules.gd`, `field.gd`, `ai.gd` | The rules: stats, damage, movement, enemy AI. No rendering. |
 | `scripts/battle.gd` | One battle: turns, orders, on-map combat, events. |
 | `scripts/board.gd` | Builds the 3D battlefield from a stage's tile map. |
+| `assets/items/` | Original SVG illustrations keyed by item ID. |
 | `scripts/chibi.gd`, `looks.gd` | The Q版 figures and their wardrobe. |
 | `scripts/hud.gd`, `camp.gd`, `title.gd`, `story.gd`, `main.gd` | Screens and game flow. |
 | `tests/` | `autoplay` plays every stage AI-against-AI without a window; `*_shot` scenes take screenshots. |
@@ -59,7 +70,7 @@ To work on the game, open the folder in **Godot 4.6** and press Play.
 ```sh
 python3 tools/validate.py
 godot --headless --path . --import
-godot --headless --fixed-fps 60 --path . res://tests/presentation.tscn  # motion, release cues and effect cleanup
+godot --headless --fixed-fps 60 --path . res://tests/presentation.tscn  # outfits, reach previews, motion and effect cleanup
 godot --headless --fixed-fps 60 --path . res://tests/presentation.tscn -- --phone
 godot --headless --path . res://tests/orders.tscn     # drives a battle through the player's controls
 godot --headless --path . res://tests/autoplay.tscn   # every stage, AI against AI
@@ -68,13 +79,15 @@ godot --headless --path . -- --auto                    # the whole game from new
 
 For a visual check with Xvfb and software Vulkan, set `VK_ICD_FILENAMES` to the
 Lavapipe ICD on your machine. The following examples capture the route, run and
-command menu, a thunder cast and two mobile promotion screens. Use a skill ID from `data/skills.json` to
+command menu, reach overlays, a thunder cast, level-up effects and mobile equipment screens. Use a skill ID from `data/skills.json` to
 inspect a specific effect.
 
 ```sh
 bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=move --out=/tmp
+bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=ranges --out=/tmp
+bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=level --out=/tmp
 bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=4 --do=skill --spell=thunder --out=/tmp
-bash tools/shot.sh res://tests/ui_shot.tscn --rendering-method mobile -- --phone --what=path,tree --out=/tmp
+bash tools/shot.sh res://tests/ui_shot.tscn --rendering-method mobile -- --phone --what=path,tree,kit,level --out=/tmp
 ```
 
 ## Making your own campaign

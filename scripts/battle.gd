@@ -24,6 +24,7 @@ var state := "busy":    # idle | move | menu | list | target | confirm | busy
 		state = v
 		if hud:
 			hud.show_cancel(v == "move" or v == "target")
+			hud.show_ranges(v)
 var result := ""
 var rng := RandomNumberGenerator.new()
 var stats := {"blows": 0, "skills": 0, "falls": 0, "levels": 0}
@@ -32,6 +33,7 @@ var _sel: Unit
 var _origin := Vector2i.ZERO
 var _origin_dir := Vector2i.ZERO
 var _reach := {}
+var _all_ranges := {}
 var _pending := {}
 var _aims: Array = []
 var _hover := Vector2i(-1, -1)
@@ -211,7 +213,7 @@ func _end_player_turn() -> void:
 	hud.hide_menu()
 	hud.hide_list()
 	hud.tip("")
-	board.clear_tiles(["route", "move", "attack", "skill", "heal", "area", "danger"])
+	board.clear_tiles(["route", "move", "attack", "both", "skill", "heal", "area", "danger"])
 	_end_phase("player")
 	for team in ["ally", "enemy"]:
 		if f.team(team).is_empty():
@@ -285,16 +287,21 @@ func _walk(u: Unit, reach: Dictionary, to: Vector2i) -> void:
 	_actor(u).face(u.dir, true)
 
 # ---------------------------------------------------------------- blows
-func _focus(a: Vector3, b: Vector3) -> void:
+func _cinematic(on: bool, targets := []) -> void:
+	hud.combat_view(on)
+	for fighter in f.alive():
+		_actor(fighter).map_markers(not on, fighter in targets)
+
+func _focus(a: Vector3, b: Vector3, targets := []) -> void:
 	if auto:
 		return
-	hud.combat_view(true)
+	_cinematic(true, targets)
 	cam.frame_action(a, b)
 
 func _unfocus() -> void:
 	if auto:
 		return
-	hud.combat_view(false)
+	_cinematic(false)
 	cam.end_action()
 
 func _turn_to(u: Unit, c: Vector2i) -> void:
@@ -342,7 +349,7 @@ func _blow(a: Unit, d: Unit) -> int:
 		var to := _pos(d) + Vector3(0, 0.8, 0)
 		if not auto:
 			if knife:
-				Fx.knife(self, _actor(a).loose_knife(), to)
+				Fx.knife(self, _actor(a).loose_knife(), to, a.weapon)
 			elif kind == "bow":
 				Fx.arrow(self, _actor(a).release_point(), to, 0.22)
 			else:
@@ -364,15 +371,25 @@ func _strike_fx(a: Unit, d: Unit, crit: bool, tag: String, adv: float) -> void:
 		return
 	var at := _pos(d)
 	var v := at - _pos(a)
+	var kind := Rules.weapon_kind(a)
+	var heavy := crit or kind in ["mace", "axe"]
+	var close := Field.dist(a.cell(), d.cell()) == 1 and Rules.type_of(a) != "mage"
 	var tint := Color("ffaf50") if crit else Color("ffe8b0")
-	Fx.flare(self, at + Vector3.UP, tint, 3.6 if crit else 1.9)
-	if Rules.weapon_kind(a) == "lance":
+	if Rules.type_of(a) == "mage":
+		tint = Color("b9a0ff")
+	Fx.contact(self, at + Vector3.UP, tint, heavy)
+	if kind == "lance":
 		Fx.lance(self, _pos(a) + Vector3.UP, at + Vector3.UP + v.normalized() * 0.7, tint)
-	elif Field.dist(a.cell(), d.cell()) == 1 and Rules.type_of(a) != "mage":
-		Fx.slash(self, at + Vector3.UP - v.normalized() * 0.76, atan2(v.x, v.z), tint, crit)
+	elif close:
+		var tilt := 1.25 if heavy else (-0.44 if kind == "dagger" else 0.64)
+		Fx.slash(self, at + Vector3.UP - v.normalized() * 0.76, atan2(v.x, v.z), tint, heavy, tilt)
+	if heavy:
+		Fx.ring(self, at, tint, 1.75, 0.38, 0.26)
+	if close:
+		_actor(a).hold_contact(heavy)
 	Fx.sparks(self, at + Vector3(0, 0.9, 0), Color("ffd890") if not crit else Color("ff7a30"), 22 if crit else 12, 5.0 if crit else 3.5)
 	Sfx.play("hit_heavy" if crit else ("slash" if Rules.weapon_kind(a) in ["sword", "axe", "dagger"] else "hit"))
-	cam.shake(0.55 if crit else 0.22)
+	cam.impact(v, 1.15 if crit else (0.87 if heavy else 0.58))
 	if crit:
 		Fx.flash(self, at + Vector3(0, 1.2, 0), Color("ffc060"), 4.0)
 	var note := ("暴击！" if crit else "") + tag
@@ -421,10 +438,12 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 		for c in f.skill_cells(sk, u.cell(), aim):
 			points.append(board.cell_pos(c))
 	var mid := board.cell_pos(aim)
-	_focus(_pos(u), mid)
+	_focus(_pos(u), mid, hits)
 	var fx := str(sk.get("fx", "fire"))
 	var phys: bool = sk["kind"] == "phys"
-	var knife := fx == "knife"
+	var knife := fx == "knife" or (fx == "volley" and Rules.weapon_kind(u) == "dagger")
+	if knife:
+		fx = "knife"
 	var t0 := _actor(u).hurl() if knife else _actor(u).skill(sid, phys)
 	if phys and not knife and Rules.weapon_kind(u) != "bow" and Field.dist(u.cell(), aim) == 1 and not sk.has("line"):
 		_actor(u).lunge(mid, float(t0[0]))
@@ -435,17 +454,22 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 	var land := 0.0
 	if not auto:
 		var hand := _actor(u).loose_knife() if knife else _actor(u).release_point()
-		land = Fx.spell(self, fx, _pos(u), points, hand)
+		land = Fx.spell(self, fx, _pos(u), points, hand, u.weapon)
 	await _wait(land)
 	var earned := 0
 	var before := u.hp
+	var struck := false
 	for t in hits:
+		var hp_before: int = t.hp
 		earned += _apply_skill(u, t, sk, fx)
+		struck = struck or t.hp < hp_before
 	if not auto and sk.has("drain") and u.hp > before:
 		# A multi-target drain gets a single readable number as the trails arrive.
 		Fx.text(self, _actor(u).feedback(), "+%d" % (u.hp - before), Color("7dff9a"), 60, Fx.DRAIN_TIME)
-	if not auto and not hits.is_empty() and sk["kind"] in ["phys", "magic"]:
-		cam.shake(0.35)
+	if not auto and struck:
+		cam.impact(mid - _pos(u), 1.1 if hits.size() > 1 or Fx.SPELL[fx].get("big", false) else 0.83)
+		if phys and land == 0.0:
+			_actor(u).hold_contact(true)
 	await _wait(0.7)
 	hud.hide_skill()
 	_unfocus()
@@ -455,16 +479,19 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 func _apply_skill(u: Unit, t: Unit, sk: Dictionary, fx: String) -> int:
 	var at := _pos(t)
 	var up := _actor(t).feedback()
-	if not auto:
+	if not auto and sk.kind not in ["phys", "magic", "status"]:
 		Fx.impact(self, fx, at, _pos(u))
 	match sk["kind"]:
 		"phys", "magic":
 			var calc := f.skill_calc(u, t, sk, u.cell())
 			var hit := rng.randi_range(1, 100) <= int(calc["hit"])
 			if not hit:
+				Sfx.play("dodge")
 				_actor(t).dodge(_pos(u))
 				Fx.text(self, up, "闪避", Color("cfd8e0"), 60)
 				return 1
+			if not auto:
+				Fx.impact(self, fx, at, _pos(u))
 			var dmg := int(calc["dmg"])
 			if rng.randi_range(1, 100) <= int(calc["crit"]):
 				dmg = int(round(dmg * 1.5))
@@ -496,6 +523,8 @@ func _apply_skill(u: Unit, t: Unit, sk: Dictionary, fx: String) -> int:
 			return 10
 		"status":
 			if rng.randi_range(1, 100) <= Field.status_chance(u, t, sk):
+				if not auto:
+					Fx.impact(self, fx, at, _pos(u))
 				_afflict(t, str(sk["status"]), sk)
 			else:
 				Fx.text(self, up, "抵抗", Color("cfd8e0"), 56)
@@ -554,7 +583,21 @@ func _settle_paths() -> void:
 		_actor(u).rebuild()
 		_actor(u).face(u.dir, true)
 		_actor(u).refresh()
-		await hud.level_up(u, res, "%s 晋升" % u.name)
+		await _celebrate(u, res, "%s 晋升" % u.name)
+
+func _celebrate(u: Unit, res: Dictionary, title := "") -> void:
+	if auto:
+		return
+	_cinematic(true)
+	cam.frame_level(_pos(u))
+	await _wait(0.26)
+	Sfx.play("coin")
+	_actor(u).cheer(cam.yaw - 0.38)
+	Fx.level_up(self, _pos(u), res.promoted)
+	await _wait(0.86)
+	await hud.level_up(u, res, title)
+	_actor(u).face(u.dir)
+	_unfocus()
 
 # ---------------------------------------------------------------- experience
 func _gain(u: Unit, amount: int) -> void:
@@ -572,12 +615,7 @@ func _gain(u: Unit, amount: int) -> void:
 			_actor(u).rebuild()
 			_actor(u).face(u.dir, true)
 		_actor(u).refresh()
-		if not auto:
-			Sfx.play("coin")
-			_actor(u).cheer()
-			Fx.ring(self, _pos(u), Color("ffe08a"), 1.8, 0.8, 1.6)
-			await _wait(0.4)
-			await hud.level_up(u, res)
+		await _celebrate(u, res)
 	if u.lv >= Rules.LEVEL_CAP:
 		u.exp = 0
 
@@ -672,7 +710,7 @@ func _finish(how: String) -> void:
 				Save.party[u.id] = Rules.hero_record(u)
 		if not auto:
 			for u in f.team("player"):
-				_actor(u).cheer()
+				_actor(u).cheer(cam.yaw - 0.38)
 			Sfx.play("coin")
 		await hud.banner("胜　利", 1.3)
 		await hud.dialog(stage.get("outro", []))
@@ -752,6 +790,10 @@ func _point(c: Vector2i) -> void:
 	var u := f.unit_at(c) if f.in_map(c) else null
 	hud.show_unit(u if u else _sel, f)
 	if state == "move":
+		if _reach.has(c) and _reach[c].stop:
+			_show_ranges(f.offense(_sel, [c], _reach))
+		else:
+			_show_ranges(_all_ranges)
 		if _reach.has(c) and _reach[c]["stop"] and c != _sel.cell():
 			board.route(f.path_to(_reach, c))
 			var tr := f.terr(c)
@@ -767,12 +809,14 @@ func _click(c: Vector2i) -> void:
 	if not f.in_map(c):
 		if state == "move":
 			_deselect()
+		elif state == "idle":
+			_clear_danger()
 		return
 	_point(c)
 	match state:
 		"idle":
 			var u := f.unit_at(c)
-			board.clear_tiles(["danger"])
+			_clear_danger()
 			if u and u.team == "player" and not u.acted:
 				_select(u)
 			elif u:
@@ -795,12 +839,12 @@ func _back() -> void:
 			hud.hide_list()
 			_open_menu()
 		"target":
-			board.clear_tiles(["attack", "skill", "heal", "area"])
+			board.clear_tiles(["attack", "both", "skill", "heal", "area"])
 			_open_menu()
 		"confirm":
 			hud.confirmed.emit(false)
 		"idle":
-			board.clear_tiles(["danger"])
+			_clear_danger()
 
 func _select(u: Unit) -> void:
 	Sfx.play("ui")
@@ -814,25 +858,20 @@ func _select(u: Unit) -> void:
 		if _reach[c]["stop"]:
 			stops.append(c)
 	board.show_tiles("move", stops)
-	board.show_tiles("attack", _fringe(u, stops))
+	_all_ranges = f.offense(u, stops, _reach)
+	_show_ranges(_all_ranges)
 	hud.show_unit(u, f)
 	hud.show_end(false)
 	hud.tip("点蓝色格子移动　·　点自己原地行动")
 	state = "move"
 
-## The tiles a unit could strike from any of the given standing tiles, beyond those tiles.
-func _fringe(u: Unit, stops: Array) -> Array:
-	var r := Rules.range_of(u)
-	var seen := {}
-	for c in stops:
-		seen[c] = true
-	var out := {}
-	for c in stops:
-		for n in f.cells_in_range(c, r.x, r.y):
-			var o := f.unit_at(n)
-			if not seen.has(n) and f.cost(u, n) < 99 and (o == null or Field.hostile(u, o)):
-				out[n] = true
-	return out.keys()
+func _show_ranges(layers: Dictionary) -> void:
+	for kind in layers:
+		board.show_tiles(kind, layers[kind])
+
+func _clear_danger() -> void:
+	board.clear_tiles(["danger", "attack", "both", "skill"])
+	hud.show_ranges("idle")
 
 func _danger(u: Unit) -> void:
 	var reach := f.reachable(u, 0 if u.ai == "guard" else -1)
@@ -840,14 +879,16 @@ func _danger(u: Unit) -> void:
 	for c in reach:
 		if reach[c]["stop"]:
 			stops.append(c)
-	board.show_tiles("danger", stops + _fringe(u, stops))
+	board.show_tiles("danger", stops)
+	_show_ranges(f.offense(u, stops, reach))
+	hud.show_ranges("danger")
 
 func _deselect() -> void:
 	_actor(_sel).select(false)
 	_clear_hover()
 	hud.show_end(true)
 	_sel = null
-	board.clear_tiles(["route", "move", "attack", "skill", "heal", "area"])
+	board.clear_tiles(["route", "move", "attack", "both", "skill", "heal", "area"])
 	hud.hide_menu()
 	hud.tip(IDLE_TIP_PHONE if Device.phone() else IDLE_TIP)
 	state = "idle"
@@ -856,7 +897,7 @@ func _move_sel(c: Vector2i) -> void:
 	state = "busy"
 	hud.tip("")
 	_clear_hover()
-	board.clear_tiles(["route", "move", "attack"])
+	board.clear_tiles(["route", "move"])
 	if c != _sel.cell():
 		await _walk(_sel, _reach, c)
 	_open_menu()
@@ -881,10 +922,7 @@ func _open_menu() -> void:
 	state = "menu"
 	board.clear_tiles(["skill", "heal", "area"])
 	var targets := f.targets_from(_sel, _sel.cell())
-	var cells := []
-	for t in targets:
-		cells.append(t.cell())
-	board.show_tiles("attack", cells)
+	_show_ranges(f.offense(_sel, [_sel.cell()]))
 	var skills := Rules.skills_of(_sel)
 	var items := [{"id": "attack", "label": "攻击", "on": not targets.is_empty()}]
 	if not skills.is_empty():
@@ -900,6 +938,7 @@ func _open_menu() -> void:
 func _on_action(id: String) -> void:
 	if state != "menu":
 		return
+	board.clear_tiles(["attack", "skill", "both"])
 	match id:
 		"attack":
 			hud.hide_menu()
@@ -907,10 +946,13 @@ func _on_action(id: String) -> void:
 			_aims = []
 			for t in f.targets_from(_sel, _sel.cell()):
 				_aims.append(t.cell())
-			board.show_tiles("attack", _aims)
+			var layers := f.offense(_sel, [_sel.cell()])
+			board.show_tiles("attack", layers.attack + layers.both)
 			hud.tip("选择攻击目标")
 			state = "target"
 		"skill":
+			var layers := f.offense(_sel, [_sel.cell()])
+			board.show_tiles("skill", layers.skill + layers.both)
 			var rows := []
 			for s in Rules.skills_of(_sel):
 				var sk: Dictionary = DB.skills[s]
@@ -937,7 +979,7 @@ func _on_picked(id: String) -> void:
 	if id == "":
 		_open_menu()
 		return
-	board.clear_tiles(["attack"])
+	board.clear_tiles(["attack", "skill", "both"])
 	if _pending["kind"] == "skill":
 		_pending["skill"] = id
 		var sk: Dictionary = DB.skills[id]
@@ -1000,7 +1042,7 @@ func _confirm(text: String) -> bool:
 	hud.hide_forecast()
 	state = "busy" if ok else "target"
 	if ok:
-		board.clear_tiles(["attack", "skill", "heal", "area"])
+		board.clear_tiles(["attack", "both", "skill", "heal", "area"])
 	else:
 		hud.tip("选择攻击目标" if _pending.kind == "attack" else "选择技能目标")
 		hud.show_unit(_sel, f)
@@ -1043,7 +1085,7 @@ func _done() -> void:
 	state = "busy"
 	hud.hide_menu()
 	hud.hide_list()
-	board.clear_tiles(["route", "move", "attack", "skill", "heal", "area"])
+	board.clear_tiles(["route", "move", "attack", "both", "skill", "heal", "area"])
 	_clear_hover()
 	var u := _sel
 	_actor(u).select(false)

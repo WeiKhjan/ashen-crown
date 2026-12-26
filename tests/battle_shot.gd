@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots of a battle. tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --out=/dir
-##   --do=idle|select|move|attack|skill|dialog   --spell=skill_id   --lv=n (extra hero levels)   --zoom=d
+##   --do=idle|select|ranges|move|attack|skill|level|dialog   --spell=skill_id   --lv=n (extra hero levels)   --zoom=d
 
 var args := {"stage": "1", "out": "/tmp", "do": "idle", "lv": "0", "zoom": "0"}
 
@@ -61,6 +61,37 @@ func _one(n: int) -> void:
 			b._point(heroes[0].cell() + Vector2i(2, 0))
 			await get_tree().create_timer(0.5).timeout
 			await _snap(tag)
+		"ranges":
+			# A chapter-one cleric with Smite, two enemies at different ranges.
+			var u: Unit = b.f.by_id("elinor")
+			u.lv = 4
+			for pair in [[u, 6, 4], [foes[0], 7, 4], [foes[1], 8, 3]]:
+				var fighter: Unit = pair[0]
+				fighter.x = pair[1]
+				fighter.y = pair[2]
+				fighter.actor.position = b.board.stand_pos(fighter.cell())
+			b.cam.look(u.actor.position, 18.0, true)
+			b._select(u)
+			await get_tree().create_timer(0.4).timeout
+			await _snap(tag + "_move")
+			b._click(u.cell())
+			await get_tree().create_timer(0.4).timeout
+			await _snap(tag + "_menu")
+			b._on_action("attack")
+			await get_tree().create_timer(0.4).timeout
+			await _snap(tag + "_attack")
+		"level":
+			var u: Unit = heroes[0]
+			b.state = "busy"
+			b.hud.show_end(false)
+			b._gain(u, 100)
+			await get_tree().create_timer(0.45).timeout
+			await _snap(tag + "_effect")
+			while not b.hud._modal:
+				await get_tree().process_frame
+			await get_tree().create_timer(0.8).timeout
+			await _snap(tag + "_card")
+			b.hud._answer.emit(0)
 		"move":
 			b._select(heroes[0])
 			var to: Vector2i = heroes[0].cell()

@@ -24,6 +24,8 @@ var mag := 0
 var spd := 0
 var weapon := ""
 var armor := ""
+var helmet := ""
+var boots := ""
 var acc := ""
 var drop := ""
 var x := 0
@@ -40,3 +42,6 @@ func cell() -> Vector2i:
 
 func alive() -> bool:
 	return hp > 0
+
+func gear_ids() -> Array:
+	return [weapon, armor, helmet, boots, acc]

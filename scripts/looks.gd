@@ -421,3 +421,92 @@ static func _other(cls: String, path: String, c: Color) -> Dictionary:
 		"lancer/bb":
 			return {"torso": [OLD_STEEL, "plate"], "tabard": [Color("8fa9bf"), "wool", 0.6], "cape": Color("55697c"), "fur": BEAR.lightened(0.45), "fur_size": 1.5, "helm": "hood", "helm_color": Color("6d8296"), "pauldrons": STEEL, "bracers": [STEEL, "plate"], "hem": STEEL, "trim": STEEL}
 	return {}
+
+## A single wardrobe for camp, the field, portraits, and a prospective promotion.
+## Only the parts covered by an item change. Class capes, shields and crests survive.
+static func for_unit(u: Unit, preview := "", armed := true) -> Dictionary:
+	var path := preview if preview != "" else u.path
+	var tier := preview.length() if preview != "" else u.tier
+	var look := build(u.cls, tier, path if path != "" else "a", u.team, u.look, Rules.weapon_kind(u) if armed else "")
+	if armed and DB.items.has(u.weapon):
+		look.merge(weapon_finish(u.weapon), true)
+	for id in [u.armor, u.helmet, u.boots]:
+		var item: Dictionary = DB.items.get(id, {})
+		if not item.has("colors"):
+			continue
+		var dye := Color(item.colors[0])
+		var trim := Color(item.colors[1])
+		match item.type:
+			"helmet":
+				look.helm = item.style
+				look.helm_color = dye
+				look.trim = trim
+				look.erase("plume")
+				if id == "royalHelm":
+					look.plume = Color("da4146")
+			"boots":
+				look.feet = [dye, item.style]
+				look.boot_trim = trim
+				look.boot_style = id
+			"armor":
+				_body_gear(look, id, dye, trim)
+	match u.acc:
+		"furCloak":
+			look.fur = WOLF
+			look.cape = Color("665046")
+		"powerBand":
+			look.bracers = [Color("b45032"), "leather"]
+		"wardCharm":
+			look.gorget = [GILT, "gold"]
+	return look
+
+static func weapon_finish(id: String) -> Dictionary:
+	var item: Dictionary = DB.items.get(id, {})
+	if not item.has("colors"):
+		return {}
+	var blade := Color(item.colors[0])
+	var trim := Color(item.colors[1])
+	var finish := {"blade": blade, "hilt": trim, "weapon_rank": int(item.rank), "wood": id == "trainingSword"}
+	if item.kind == "staff":
+		finish.glow = blade
+	return finish
+
+static func _body_gear(look: Dictionary, id: String, dye: Color, trim: Color) -> void:
+	look.buckle = trim
+	match id:
+		"paddedCoat":
+			look.torso = [dye, "quilt"]
+			look.skirt = [dye, "quilt", 0.35]
+			look.hem = trim
+		"leatherArmor":
+			look.torso = [dye, "leather"]
+			look.strap = DARK_HIDE
+			look.bracers = [dye.darkened(0.2), "leather"]
+			look.pauldron_side = "l"
+			look.pauldrons = [dye, "leather"]
+		"chainMail":
+			look.torso = [dye, "mail"]
+			look.arms = [dye, "mail"]
+			look.underskirt = [dye, "mail", 0.48]
+			look.gorget = [trim, "mail"]
+		"plateArmor":
+			look.torso = [dye, "plate"]
+			look.arms = [OLD_STEEL, "mail"]
+			look.pauldrons = dye
+			look.erase("pauldron_side")
+			look.bracers = [dye, "plate"]
+			look.knees = dye
+			look.trim = trim
+			look.gorget = [dye, "plate"]
+		"robe", "blessedRobe":
+			for key in ["tabard", "underskirt", "strap", "pauldrons"]:
+				look.erase(key)
+			look.torso = [dye, "cloth"]
+			look.arms = [dye, "cloth"]
+			look.forearms = [dye, "cloth"]
+			look.skirt = [dye, "cloth", 0.86]
+			look.hem = trim
+			look.cuffs = trim
+			if id == "blessedRobe":
+				look.tabard = [Color("36738b"), "cloth", 0.74]
+				look.gorget = [trim, "gold"]

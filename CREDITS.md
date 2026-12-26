@@ -1,6 +1,6 @@
 # Credits
 
-The story, characters, maps and code of 灰冠纪 are original to this project.
+The story, characters, maps, code and SVG inventory illustrations in `assets/items/` are original to 灰冠纪.
 Everything below is third-party material used under its own licence.
 
 ## 3D models and animation — Quaternius (CC0 1.0)
