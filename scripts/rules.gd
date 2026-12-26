@@ -62,7 +62,7 @@ static func item_stat(item: String, k: String) -> int:
 	return int(DB.items[item].get(k, 0))
 
 static func gear(u: Unit, k: String) -> int:
-	return item_stat(u.weapon, k) + item_stat(u.armor, k) + item_stat(u.acc, k)
+	return item_stat(u.weapon, k) + item_stat(u.armor, k) + item_stat(u.acc, k) + item_stat(u.helmet, k) + item_stat(u.boots, k)
 
 static func buff(u: Unit, stat: String) -> int:
 	var v := 0
@@ -125,8 +125,8 @@ static func can_equip(u: Unit, item: String) -> bool:
 			if it.has("mag"):
 				return cls_of(u).get("caster", false)
 			return true
-		"acc":
-			return true
+		"helmet", "boots", "acc":
+			return not it.get("heavy", false) or type_of(u) in ["sword", "lance", "axe"]
 	return false
 
 static func adv(a: Unit, d: Unit) -> float:
@@ -205,7 +205,8 @@ static func new_hero(id: String, min_lv := 1) -> Dictionary:
 	var s := _grown(str(h["cls"]), lv, h.get("bonus", {}), false)
 	return {"id": id, "cls": h["cls"], "lv": lv, "exp": 0, "tier": tier_for_level(str(h["cls"]), lv), "path": "",
 		"mhp": s["hp"], "mmp": s["mp"], "atk": s["atk"], "def": s["def"], "mag": s["mag"], "spd": s["spd"],
-		"weapon": h.get("weapon", ""), "armor": h.get("armor", ""), "acc": h.get("acc", "")}
+		"weapon": h.get("weapon", ""), "armor": h.get("armor", ""), "acc": h.get("acc", ""),
+		"helmet": h.get("helmet", ""), "boots": h.get("boots", "")}
 
 static func unit_from_hero(d: Dictionary) -> Unit:
 	var h: Dictionary = DB.heroes[d["id"]]
@@ -223,6 +224,8 @@ static func unit_from_hero(d: Dictionary) -> Unit:
 	u.weapon = str(d.get("weapon", ""))
 	u.armor = str(d.get("armor", ""))
 	u.acc = str(d.get("acc", ""))
+	u.helmet = str(d.get("helmet", ""))
+	u.boots = str(d.get("boots", ""))
 	u.mhp = int(d["mhp"]) + gear(u, "hp")
 	u.mmp = int(d["mmp"])
 	u.atk = int(d["atk"])
@@ -238,7 +241,7 @@ static func unit_from_hero(d: Dictionary) -> Unit:
 static func hero_record(u: Unit) -> Dictionary:
 	return {"id": u.id, "cls": u.cls, "lv": u.lv, "exp": u.exp, "tier": u.tier, "path": u.path,
 		"mhp": u.mhp - gear(u, "hp"), "mmp": u.mmp, "atk": u.atk, "def": u.def, "mag": u.mag, "spd": u.spd,
-		"weapon": u.weapon, "armor": u.armor, "acc": u.acc}
+		"weapon": u.weapon, "armor": u.armor, "acc": u.acc, "helmet": u.helmet, "boots": u.boots}
 
 # ---------------------------------------------------------------- experience
 static func exp_for(u: Unit, t: Unit, killed: bool) -> int:

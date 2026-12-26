@@ -145,6 +145,38 @@ func skill_cells(sk: Dictionary, from: Vector2i, aim: Vector2i) -> Array:
 		return cells_in_range(aim, 0, int(sk["area"]))
 	return [aim]
 
+## Disjoint layers for the move preview and the action menu. A splash can
+## reach beyond the aim radius. Support spells never imply a hostile target.
+func offense(u: Unit, origins: Array, movement := {}) -> Dictionary:
+	var reach := {}
+	var weapon := Rules.range_of(u)
+	var spells := []
+	for id in Rules.skills_of(u):
+		var sk: Dictionary = DB.skills[id]
+		if not helps(sk) and int(sk.mp) <= u.mp:
+			spells.append(sk)
+	for origin in origins:
+		for c in cells_in_range(origin, weapon.x, weapon.y):
+			reach[c] = int(reach.get(c, 0)) | 1
+		for sk in spells:
+			for aim in skill_range_cells(sk, origin):
+				# A line's legal aims already cover all cells along that line.
+				if sk.has("area"):
+					for c in skill_cells(sk, origin, aim):
+						reach[c] = int(reach.get(c, 0)) | 2
+				else:
+					reach[aim] = int(reach.get(aim, 0)) | 2
+	var layers := {"attack": [], "skill": [], "both": []}
+	for c in reach:
+		if movement.has(c) and movement[c].stop:
+			continue
+		var occupant := unit_at(c)
+		if (occupant and not hostile(u, occupant)) or (not occupant and cost(u, c) >= 99):
+			continue
+		var layer: String = ["", "attack", "skill", "both"][reach[c]]
+		layers[layer].append(c)
+	return layers
+
 ## Who the skill touches when u casts it from `from` at `aim` (u counts as standing on `from`).
 func skill_affected(u: Unit, sk: Dictionary, from: Vector2i, aim: Vector2i) -> Array:
 	var out := []

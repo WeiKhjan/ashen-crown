@@ -814,14 +814,17 @@ func _tiles_mesh(cells: Array, inset := 0.07, lift := 0.11) -> ArrayMesh:
 	return st.commit()
 
 const HL := {
-	"move": Color(0.3, 0.62, 1.0, 0.36), "attack": Color(1.0, 0.25, 0.2, 0.4), "skill": Color(1.0, 0.6, 0.15, 0.5),
-	"heal": Color(0.3, 0.9, 0.45, 0.5), "danger": Color(0.9, 0.2, 0.5, 0.25), "goal": Color(1.0, 0.85, 0.3, 0.55),
+	"move": Color(0.3, 0.62, 1.0, 0.36), "attack": Color("ff2138a8"), "skill": Color("ffdb10ad"),
+	"both": Color("ff2138a8"),
+	"heal": Color(0.3, 0.9, 0.45, 0.5), "danger": Color("bd72ff61"), "goal": Color(1.0, 0.85, 0.3, 0.55),
 	"area": Color(1.0, 0.9, 0.4, 0.6),
 }
 
 func show_tiles(kind: String, cells: Array) -> void:
 	if not _hl.has(kind):
 		_hl[kind] = _tiles_node(HL[kind])
+	if kind == "both":
+			_hl[kind].material_override.set_shader_parameter("secondary", HL.skill)
 	var mi: MeshInstance3D = _hl[kind]
 	mi.mesh = _tiles_mesh(cells) if not cells.is_empty() else null
 	mi.visible = not cells.is_empty()

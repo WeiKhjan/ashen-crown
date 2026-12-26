@@ -16,9 +16,8 @@ func _ready() -> void:
 	var cast := [["rayne", Vector2(1.04, 3.38), 0.34], ["elinor", Vector2(2.28, 2.75), -0.58], ["gareth", Vector2(0.03, 2.44), -0.08]]
 	back.fill_light(c + Vector3(1, 2.6, 5.6), 2.25)
 	for row in cast:
-		var h: Dictionary = DB.heroes[row[0]]
-		var kind := str(DB.items.get(h.get("weapon", ""), {}).get("kind", ""))
-		back.add_figure(Looks.build(str(h["cls"]), 0, "a", "player", h.get("look", {}), kind), Vector2(c.x, c.z) + row[1], row[2])
+		var hero := Rules.unit_from_hero(Rules.new_hero(row[0]))
+		back.add_figure(Looks.for_unit(hero), Vector2(c.x, c.z) + row[1], row[2])
 	Sfx.music("title")
 	var layer := CanvasLayer.new()
 	add_child(layer)

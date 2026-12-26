@@ -759,10 +759,14 @@ static func _dye(c: Color, kind: String) -> Color:
 
 static func _dress(body: MeshInstance3D, base: Dictionary, look: Dictionary) -> void:
 	var parts := look.duplicate()
-	for k in ["weapon", "blade", "glow", "size", "skin", "eye_glow"]:
+	for k in ["weapon", "blade", "glow", "size", "skin", "eye_glow", "weapon_rank", "hilt", "wood"]:
 		parts.erase(k)
 	var key := str(parts)
 	if not _meshes.has(key):
+		# Cap combinations retained after trying on gear. Active figures keep
+		# their own mesh references even after eviction.
+		if _meshes.size() >= 64:
+			_meshes.erase(_meshes.keys()[0])
 		_meshes[key] = _tailor(base, look)
 	var made: Array = _meshes[key]
 	body.mesh = made[0]
@@ -1092,7 +1096,19 @@ static func _armour(kit: Kit, base: Dictionary, look: Dictionary) -> void:
 			var r := _limb_r(leg_r, BOOT - 0.03, 1.0) + 0.035
 			var spec: Array = look["feet"]
 			var c := _dye((spec[0] as Color).darkened(0.12), spec[1])
-			if look.has("cuffs"):
+			if look.has("boot_trim"):
+				c = _dye(look.boot_trim, "gold")
+				var leather := _dye(spec[0], spec[1])
+				match look.boot_style:
+					"steelBoots":
+						# Overlapping plates on the front of the shin.
+						for y in [0.17, 0.23, 0.29]:
+							_cuff(kit, base, "leg", side, [[y + 0.04, r], [y, r + 0.018], [y - 0.01, r + 0.024]], [leather, leather, c], 1.28)
+					"windBoots":
+						_cuff(kit, base, "leg", side, [[0.43, r + 0.035], [0.39, r + 0.012], [0.35, r]], [c, leather, leather])
+					"trailBoots":
+						_cuff(kit, base, "leg", side, [[0.23, r], [0.21, r + 0.01], [0.19, r]], c)
+			elif look.has("cuffs"):
 				c = _dye(look["cuffs"], "leather")
 			_cuff(kit, base, "leg", side, [[BOOT + 0.04, r - 0.03], [BOOT + 0.045, r + 0.004], [BOOT + 0.02, r + 0.022], [BOOT - 0.05, r + 0.016], [BOOT - 0.055, r - 0.02]], c)
 	if look.has("shield"):
@@ -1520,9 +1536,10 @@ static var _weapons := {}
 
 ## Weapon meshes point along +Y with the grip at the origin.
 static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
-	var steel := mat(look.get("blade", Color("cfd6de")), "plate")
-	var wood := mat(Color("6b4a2c"), "wood")
-	var gold := mat(look.get("trim", Color("8c7544")), "gold")
+	var rank := int(look.get("weapon_rank", 1))
+	var steel := mat(look.get("blade", Color("cfd6de")), "wood" if look.get("wood", false) else "plate")
+	var wood := mat(look.get("hilt", Color("6b4a2c")), "wood")
+	var gold := mat(look.get("hilt", look.get("trim", Color("8c7544"))), "gold")
 	var n := Node3D.new()
 	n.name = "Weapon"
 	var part := func(mesh: Mesh, m: Material, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
@@ -1551,6 +1568,13 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 		"sword", "greatsword", "dagger":
 			var l: float = {"sword": 0.72, "greatsword": 1.0, "dagger": 0.34}[kind]
 			var w: float = {"sword": 0.05, "greatsword": 0.065, "dagger": 0.04}[kind]
+			l *= 0.88 + 0.07 * rank
+			w *= 0.85 + 0.09 * rank
+			if rank >= 3:
+				for side in [-1, 1]:
+					part.call(blade.call(w * 2.2, w * 0.42), gold, Vector3(side * w, 0.1, 0), Vector3(0, PI * 0.25, -side * 0.64))
+			if rank == 5:
+				part.call(box.call(Vector3(0.014, l * 0.76, 0.022)), mat(Color("ffb537"), "glow"), Vector3(0, 0.11 + l * 0.39, 0))
 			part.call(rod.call(0.018, 0.17), wood, Vector3(0, 0.0, 0))
 			part.call(box.call(Vector3(w * 4.2, 0.03, 0.035)), gold, Vector3(0, 0.1, 0))
 			part.call(blade.call(l, w), steel, Vector3(0, 0.11, 0), Vector3(0, PI * 0.25, 0))
@@ -1560,7 +1584,9 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 			part.call(pm, gold, Vector3(0, -0.1, 0))
 		"axe":
 			part.call(rod.call(0.02, 0.85), wood, Vector3(0, 0.26, 0))
-			part.call(_axe_head(), steel, Vector3(0, 0.6, 0))
+			part.call(_axe_head(), steel, Vector3(0, 0.6, 0)).scale *= 0.8 + 0.16 * rank
+			if rank == 3:
+				part.call(_axe_head(), steel, Vector3(0, 0.6, 0), Vector3(0, PI, 0))
 		"halberd":
 			part.call(rod.call(0.022, 1.65), wood, Vector3(0, 0.32, 0))
 			part.call(_axe_head(), steel, Vector3(0, 0.98, 0))
@@ -1570,7 +1596,9 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 		"lance", "spear":
 			var l2 := 1.75 if kind == "lance" else 1.5
 			part.call(rod.call(0.018, l2), wood, Vector3(0, l2 * 0.5 - 0.5, 0))
-			part.call(blade.call(0.3, 0.045), steel, Vector3(0, l2 - 0.5, 0), Vector3(0, PI * 0.25, 0))
+			part.call(blade.call(0.22 + 0.05 * rank, 0.035 + 0.009 * rank), steel, Vector3(0, l2 - 0.5, 0), Vector3(0, PI * 0.25, 0))
+			if rank >= 2:
+				part.call(rod.call(0.04, 0.11), gold, Vector3(0, l2 - 0.53, 0))
 			if kind == "lance" and look.has("cape"):
 				var flag := _dye(look["cape"], "cloth")
 				flag.a = 1.0
@@ -1578,8 +1606,17 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 		"staff":
 			part.call(rod.call(0.018, 1.25), wood, Vector3(0, 0.3, 0))
 			var orb := SphereMesh.new()
-			orb.radius = 0.07
-			orb.height = 0.14
+			orb.radius = 0.045 + 0.021 * rank
+			orb.height = orb.radius * 2.0
+			if rank == 2:
+				orb.radial_segments = 5
+				orb.rings = 1
+				orb.height *= 1.6
+			elif rank == 3:
+				var halo := TorusMesh.new()
+				halo.inner_radius = 0.14
+				halo.outer_radius = 0.17
+				part.call(halo, gold, Vector3(0, 0.98, 0), Vector3(PI * 0.5, 0, 0))
 			part.call(orb, mat(look.get("glow", Color("7fd8ff")), "glow"), Vector3(0, 0.98, 0))
 			part.call(_lathe([[0.86, 0.02], [0.9, 0.075], [0.95, 0.08]], 8), gold, Vector3.ZERO)
 		"mace":
@@ -1590,10 +1627,18 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 			ball.radial_segments = 8
 			ball.rings = 4
 			part.call(ball, steel, Vector3(0, 0.52, 0))
-		"bow":
-			n.add_child(_bow())
-		"crossbow":
-			n.add_child(_bow(0.27, 0.2, 0.03, 0.026))
+			if rank > 1:
+				for i in 6:
+					var spin := TAU * i / 6.0
+					part.call(blade.call(0.13 if rank == 2 else 0.17, 0.04), steel, Vector3(0, 0.52, 0), Vector3(0, 0, spin))
+		"bow", "crossbow":
+			var bow := _bow(BOW_HALF * (0.86 + rank * 0.09)) if kind == "bow" else _bow(0.27, 0.2, 0.03, 0.026)
+			if look.has("blade"):
+				bow.material_override = mat(look.blade, "wood")
+			n.add_child(bow)
+			if kind == "bow":
+				part.call(rod.call(0.031, 0.18), gold, Vector3.ZERO)
+				return n
 			# Stock and stirrup lie along X; +Z is up when it is levelled.
 			part.call(box.call(Vector3(0.62, 0.05, 0.055)), wood, Vector3(-0.06, 0, 0.03))
 			part.call(box.call(Vector3(0.16, 0.055, 0.10)), wood, Vector3(-0.36, 0, 0.015))

@@ -39,6 +39,10 @@ func _ready() -> void:
 	var lord: Unit = b.f.by_id("rayne")
 	var foe: Unit = b.f.team("enemy")[0]
 
+	b._click(foe.cell())
+	check("enemy movement is distinct from attack reach", b.board._hl.danger.visible and b.board._hl.attack.visible)
+	b._back()
+	check("enemy preview clears on cancel", not b.board._hl.danger.visible and not b.board._hl.attack.visible and not b.hud._legend.visible)
 	print("move, undo, wait")
 	b._click(lord.cell())
 	check("selecting a hero shows where it can go", b.state == "move" and b._reach.size() > 5)
@@ -66,6 +70,7 @@ func _ready() -> void:
 	b._click(gar.cell())
 	await until(func() -> bool: return b.state == "menu")
 	b._on_action("attack")
+	check("only attack range remains", b.board._hl.attack.visible and not b.board._hl.both.visible and not b.board._hl.skill.visible)
 	check("attack asks for a target", b.state == "target" and b._aims.has(foe.cell()))
 	b._click(foe.cell())
 	check("a forecast is shown", await until(func() -> bool: return b.state == "confirm"))
@@ -95,6 +100,7 @@ func _ready() -> void:
 	check("the skill list opens", b.state == "list")
 	var sid: String = Rules.skills_of(finn)[0]
 	b._on_picked(sid)
+	check("only skill range remains", b.board._hl.skill.visible and not b.board._hl.attack.visible and not b.board._hl.both.visible)
 	check("the skill asks for a target", b.state == "target" and b._aims.has(target.cell()))
 	b._click(target.cell())
 	await until(func() -> bool: return b.state == "confirm")

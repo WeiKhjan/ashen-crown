@@ -90,8 +90,7 @@ func setup(u: Unit, at: Vector3, fast := false) -> void:
 func rebuild() -> void:
 	if model:
 		model.queue_free()
-	var path := unit.path if unit.path != "" else "a"
-	model = Chibi.create(Looks.build(unit.cls, unit.tier, path, unit.team, unit.look, Rules.weapon_kind(unit)))
+	model = Chibi.create(Looks.for_unit(unit))
 	model.scale *= FIGURE
 	add_child(model)
 	_skeleton = model.find_child("Skeleton3D", true, false)
@@ -120,6 +119,11 @@ func play(clip: String, speed := 1.0) -> float:
 ## Numbers must clear the actual health bar, including on taller bosses.
 func feedback(extra := 0.0) -> Vector3:
 	return position + Vector3.UP * (_bar.position.y + 0.42 + extra)
+
+func map_markers(on: bool, show_health := false) -> void:
+	_ring.visible = on
+	_bar.visible = on or show_health
+	_tag.visible = on or show_health
 
 func select(on: bool) -> void:
 	_ring.material_override.set_shader_parameter("selected", on)
@@ -180,15 +184,19 @@ func walk(points: Array, board: Board) -> void:
 		var yaw := lerp_angle(start_yaw, atan2(v.x, v.z), smoothstep(0.0, 0.13, t * duration))
 		var ahead := curve.sample_baked(d + 0.65) - position
 		var effort := smoothstep(0.0, ramp, run)
+		ap.speed_scale = minf(1.0, run / ramp)
 		model.rotation = Vector3(-0.1 * effort, yaw, -clampf(angle_difference(yaw, atan2(ahead.x, ahead.z)), -0.6, 0.6) * effort * 0.3)
 		_ring.rotation.y = yaw
 		if d >= (_step + 0.4) * stride:
 			var tile := board.tile_at(board.cell_of(position))
 			var foot := position + Vector3(cos(yaw), 0, -sin(yaw)) * (0.14 if _step % 2 else -0.14)
-			Fx.footfall(board, foot, tile)
+			Fx.footfall(board, foot, tile, Vector3(sin(yaw), 0, cos(yaw)))
 			_step += 1, 0.0, 1.0, duration)
 	await tw.finished
+	ap.speed_scale = 1.0
 	position = points[-1]
+	if unit.team == "player":
+		Fx.ring(board, position, TEAM_COLOR.player, 0.91, 0.28)
 	model.rotation.x = 0.0
 	model.rotation.z = 0.0
 	idle()
@@ -235,6 +243,13 @@ func release_point(right := false) -> Vector3:
 	if hand < 0:
 		return position + Vector3.UP
 	return to_local(_skeleton.to_global(_skeleton.get_bone_global_pose(hand).origin)) + position
+
+## Hold just the attacker's contact pose. The rest of the game keeps running.
+func hold_contact(heavy: bool) -> void:
+	if quick:
+		return
+	ap.speed_scale = 0.06
+	ap.create_tween().tween_property(ap, "speed_scale", 1.0, 0.045).set_delay(0.075 if heavy else 0.034)
 
 func hit_flash() -> void:
 	if quick:
@@ -305,12 +320,15 @@ func fall() -> void:
 	await tw.finished
 	visible = false
 
-func cheer() -> void:
+func cheer(view_yaw: float) -> void:
 	if quick:
 		return
 	var tw := create_tween()
-	tw.tween_property(model, "position:y", 0.45, 0.14).set_ease(Tween.EASE_OUT)
-	tw.tween_property(model, "position:y", 0.0, 0.16).set_ease(Tween.EASE_IN)
+	tw.set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(model, "position:y", -0.08, 0.10)
+	tw.parallel().tween_property(model, "rotation:y", model.rotation.y + angle_difference(model.rotation.y, view_yaw), 0.17)
+	tw.tween_property(model, "position:y", 0.46, 0.19).set_ease(Tween.EASE_OUT)
+	tw.tween_property(model, "position:y", 0.0, 0.22).set_ease(Tween.EASE_IN)
 
 ## Dim a figure that has taken its turn.
 func set_done(on: bool) -> void:

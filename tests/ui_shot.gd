@@ -30,7 +30,9 @@ func _ready() -> void:
 			"title":
 				n = Title.new()
 				add_child(n)
-			"camp":
+			"kit", "camp":
+				if what == "kit":
+					Save.party["rayne"].merge({"weapon": "dawnBlade", "armor": "plateArmor", "helmet": "royalHelm", "boots": "steelBoots", "acc": "powerBand"}, true)
 				n = Camp.new()
 				add_child(n)
 			"shop":
@@ -51,14 +53,22 @@ func _ready() -> void:
 				out.fill(Color("241d18"))
 				out.blend_rect(img, Rect2i(0, 0, 256, 256), Vector2i.ZERO)
 				out.save_png("%s/icon.png" % args["out"])
-			"path", "tree":
+			"path", "tree", "level":
 				var h := Hud.new()
 				n = h
 				add_child(h)
 				h.bare()
 				var hero := str(args.get("hero", "rayne"))
 				var u := Rules.unit_from_hero(Rules.new_hero(hero, 7))
-				if what == "tree":
+				if what == "level":
+					u = Rules.unit_from_hero(Rules.new_hero(hero, 6))
+					var rng := RandomNumberGenerator.new()
+					rng.seed = 5
+					var res := Rules.level_up(u, rng)
+					if Rules.pending(u):
+						Rules.choose_path(u, "a", res)
+					h.level_up(u, res)
+				elif what == "tree":
 					u.path = "b"
 					h.show_tree(u)
 				else:
@@ -76,7 +86,7 @@ func _ready() -> void:
 				(n as Story).tell("title", "night", DB.story["prologue"])
 		await get_tree().create_timer(2.0).timeout
 		await _snap("ui_" + what)
-		if what in ["path", "tree"]:
+		if what in ["path", "tree", "level"]:
 			(n as Hud)._answer.emit(0)
 		n.queue_free()
 		await get_tree().process_frame
