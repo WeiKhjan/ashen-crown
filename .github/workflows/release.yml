@@ -128,7 +128,8 @@ jobs:
   # it has to be signed on the way to a phone (Sideloadly, AltStore, or Xcode).
   ios:
     needs: export
-    runs-on: macos-15
+    # Use the Intel pool when hosted ARM Macs are at capacity. Xcode still targets iPhoneOS.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
