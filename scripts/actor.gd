@@ -15,13 +15,34 @@ const HEAVY := {
 	"lance": ["Spear_Lunge"], "dagger": ["Sword_Dash", "Sword_UpperCut"], "staff": ["Sword_Heavy_A"], "bow": ["Bow_Draw"], "": ["Melee_Combo"],
 }
 
+# Gestures with a known contact frame. Other skills use the weapon's heavy
+# swing or the caster's open palm. Times are in the source clip, before speed.
+const GESTURES := {
+	"shieldBash": ["Shield_OneShot", 0.26, 1.0],
+	"brace": ["Sword_Block", 0.33, 1.2],
+	"ironWall": ["Shield_OneShot", 0.32, 0.85],
+	"quickDraw": ["Sword_Light_A", 0.263, 1.26],
+	"backstab": ["Sword_Dash", 0.333, 1.35],
+	"earthSplit": ["Sword_GroundPound", 0.41, 0.95],
+	"smokeBomb": ["OverhandThrow", 0.4, 1.1],
+	"meteor": ["OverhandThrow", 0.4, 0.74],
+	"blizzard": ["OverhandThrow", 0.4, 0.78],
+	"thunder": ["OverhandThrow", 0.4, 0.83],
+}
+
 var unit: Unit
 var model: Node3D
 var ap: AnimationPlayer
+var _skeleton: Skeleton3D
 var quick := false
 var _bar: MeshInstance3D
 var _ring: MeshInstance3D
 var _tag: Label3D
+var _step := 0
+var _rest := "Idle"
+var _turn: Tween
+var _drain: Tween
+var _fraction := -1.0
 var _shade: StandardMaterial3D
 
 func setup(u: Unit, at: Vector3, fast := false) -> void:
@@ -30,23 +51,21 @@ func setup(u: Unit, at: Vector3, fast := false) -> void:
 	quick = fast
 	position = at
 	_ring = MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.68 if not u.boss else 0.8
-	t.outer_radius = 0.8 if not u.boss else 0.94
-	t.rings = 28
-	t.ring_segments = 6
+	var t := PlaneMesh.new()
+	t.size = Vector2.ONE * (2.32 if u.boss else 1.94)
 	_ring.mesh = t
-	_ring.scale = Vector3(1, 0.12, 1)
-	_ring.position.y = 0.06
-	var rm := StandardMaterial3D.new()
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rm.albedo_color = TEAM_COLOR[u.team] if not u.boss else Color("ffb030")
+	_ring.position.y = 0.08
+	var rm := ShaderMaterial.new()
+	rm.shader = preload("res://shaders/standard.gdshader")
+	rm.set_shader_parameter("tint", TEAM_COLOR[u.team])
+	rm.set_shader_parameter("boss", u.boss)
+	rm.render_priority = 4
 	_ring.material_override = rm
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ring)
 	_bar = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(1.0, 0.12)
+	q.size = Vector2(1.08, 0.14)
 	_bar.mesh = q
 	var bm := ShaderMaterial.new()
 	bm.shader = preload("res://shaders/bar.gdshader")
@@ -75,18 +94,22 @@ func rebuild() -> void:
 	model = Chibi.create(Looks.build(unit.cls, unit.tier, path, unit.team, unit.look, Rules.weapon_kind(unit)))
 	model.scale *= FIGURE
 	add_child(model)
+	_skeleton = model.find_child("Skeleton3D", true, false)
 	ap = model.find_child("AnimationPlayer", true, false)
+	_rest = "Sword_Idle" if Rules.weapon_kind(unit) == "sword" else "Idle"
 	var tall := 1.62 * model.scale.y / Chibi.SIZE
 	_bar.position.y = tall + 0.2
 	_tag.position.y = tall + 0.42
 	idle()
+	if not quick:
+		ap.seek(randf() * ap.current_animation_length, true)
 	if _shade:
 		_shade = null
 		set_done(unit.acted)
 
 func idle() -> void:
 	if unit.hp > 0:
-		ap.play("Idle", 0.2)
+		ap.play(_rest, 0.2)
 
 func play(clip: String, speed := 1.0) -> float:
 	if not ap.has_animation(clip):
@@ -94,36 +117,80 @@ func play(clip: String, speed := 1.0) -> float:
 	ap.play(clip, 0.12, speed)
 	return ap.get_animation(clip).length / speed
 
+## Numbers must clear the actual health bar, including on taller bosses.
+func feedback(extra := 0.0) -> Vector3:
+	return position + Vector3.UP * (_bar.position.y + 0.42 + extra)
+
+func select(on: bool) -> void:
+	_ring.material_override.set_shader_parameter("selected", on)
+
 func face(dir: Vector2i, instant := false) -> void:
 	if dir == Vector2i.ZERO:
 		return
+	if _turn:
+		_turn.kill()
 	var yaw := atan2(float(dir.x), float(dir.y))
+	_ring.rotation.y = yaw
 	if instant or quick:
 		model.rotation.y = yaw
 		return
-	var tw := create_tween()
-	tw.tween_property(model, "rotation:y", model.rotation.y + wrapf(yaw - model.rotation.y, -PI, PI), 0.12)
+	_turn = create_tween().set_trans(Tween.TRANS_SINE)
+	_turn.tween_property(model, "rotation:y", model.rotation.y + angle_difference(model.rotation.y, yaw), 0.14)
 
-func face_point(p: Vector3) -> void:
-	var v := p - global_position
-	if Vector2(v.x, v.z).length() > 0.05:
-		model.rotation.y = atan2(v.x, v.z)
-
-func walk(points: Array, speed := 7.0) -> void:
-	if quick or points.is_empty():
-		if not points.is_empty():
-			position = points[-1]
+## Round the bends inside each cell. Travel by arc length, so a turn never
+## restarts the gait or introduces a pause at the tile boundary.
+func walk(points: Array, board: Board) -> void:
+	if points.is_empty():
 		return
-	ap.play("Jog_Fwd", 0.1, 1.5)
-	for p in points:
-		var d := position.distance_to(p)
-		if d < 0.01:
-			continue
-		face_point(p)
-		var tw := create_tween()
-		tw.tween_property(self, "position", p, d / speed)
-		await tw.finished
-		Sfx.play("step_soft", 1.0, -6.0)
+	if quick:
+		position = points[-1]
+		return
+	if _turn:
+		_turn.kill()
+	var curve := Curve3D.new()
+	curve.bake_interval = 0.08
+	curve.add_point(position)
+	for i in points.size() - 1:
+		var p: Vector3 = points[i]
+		var prev := position if i == 0 else points[i - 1] as Vector3
+		var incoming := p.direction_to(prev) * 0.48
+		var outgoing := p.direction_to(points[i + 1]) * 0.48
+		curve.add_point(p + incoming, Vector3.ZERO, -incoming * 0.66)
+		curve.add_point(p + outgoing, -outgoing * 0.66)
+	curve.add_point(points[-1])
+	var length := curve.get_baked_length()
+	var speed := 4.8 if Rules.move_type(unit) == "armor" else 5.6
+	var stride := 1.02 * model.scale.y / Chibi.SIZE
+	var duration := length / speed + 0.11
+	_step = 0
+	var cycle := ap.get_animation("Jog_Fwd").length
+	ap.play("Jog_Fwd", 0.1, cycle * speed / (stride * 2.0))
+	var start_yaw := model.rotation.y
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		# Short acceleration and braking ramps, with a constant cruising speed.
+		var ramp := 0.11 / duration
+		var run := minf(t, 1.0 - t)
+		var offset := run * run / (2.0 * ramp) if run < ramp else run - ramp * 0.5
+		var distance := offset * duration * speed
+		var d := distance if t < 0.5 else length - distance
+		position = curve.sample_baked(d)
+		position.y = board.height(position.x, position.z)
+		var v := curve.sample_baked(d + 0.32) - curve.sample_baked(d - 0.12)
+		var yaw := lerp_angle(start_yaw, atan2(v.x, v.z), smoothstep(0.0, 0.13, t * duration))
+		var ahead := curve.sample_baked(d + 0.65) - position
+		var effort := smoothstep(0.0, ramp, run)
+		model.rotation = Vector3(-0.1 * effort, yaw, -clampf(angle_difference(yaw, atan2(ahead.x, ahead.z)), -0.6, 0.6) * effort * 0.3)
+		_ring.rotation.y = yaw
+		if d >= (_step + 0.4) * stride:
+			var tile := board.tile_at(board.cell_of(position))
+			var foot := position + Vector3(cos(yaw), 0, -sin(yaw)) * (0.14 if _step % 2 else -0.14)
+			Fx.footfall(board, foot, tile)
+			_step += 1, 0.0, 1.0, duration)
+	await tw.finished
+	position = points[-1]
+	model.rotation.x = 0.0
+	model.rotation.z = 0.0
 	idle()
 
 ## Start a blow; returns [seconds until it lands, seconds until the clip ends].
@@ -132,19 +199,47 @@ func strike(heavy := false) -> Array:
 	var table: Dictionary = HEAVY if heavy else ATTACKS
 	var clips: Array = table.get(kind, table[""])
 	var clip: String = clips[randi() % clips.size()]
-	var speed := 1.15
+	return _action(clip, Chibi.IMPACT[clip], 1.15)
+
+func _action(clip: String, contact: float, speed: float) -> Array:
 	var total := play(clip, speed)
-	ap.queue("Idle")
-	return [float(Chibi.IMPACT.get(clip, total * 0.45)) / speed, total]
+	ap.set_blend_time(clip, _rest, 0.14)
+	ap.queue(_rest)
+	return [contact / speed, total]
 
 func cast() -> Array:
-	var total := play("Spell_Simple_Shoot", 1.0)
-	ap.queue("Idle")
-	return [float(Chibi.IMPACT["Spell_Simple_Shoot"]), total]
+	return _action("Spell_Simple_Shoot", Chibi.IMPACT["Spell_Simple_Shoot"], 1.0)
+
+func skill(sid: String, physical: bool) -> Array:
+	if GESTURES.has(sid):
+		var gesture: Array = GESTURES[sid]
+		return _action(gesture[0], gesture[1], gesture[2])
+	return strike(true) if physical else cast()
+
+## Both the casting palm and the bow are attached to the left hand.
+func release_point() -> Vector3:
+	var hand := _skeleton.find_bone("hand_l")
+	if hand < 0:
+		return position + Vector3.UP
+	return to_local(_skeleton.to_global(_skeleton.get_bone_global_pose(hand).origin)) + position
+
+func hit_flash() -> void:
+	if quick:
+		return
+	var hit := StandardMaterial3D.new()
+	hit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hit.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hit.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hit.albedo_color = Color(1, 0.64, 0.42, 0.52)
+	_overlay(hit)
+	var tw := create_tween()
+	tw.tween_property(hit, "albedo_color:a", 0.0, 0.14)
+	tw.tween_callback(func() -> void:
+		set_done(unit.acted and unit.team == "player"))
 
 func hurt(from: Vector3) -> void:
 	play("Hit_Chest", 1.2)
-	ap.queue("Idle")
+	ap.queue(_rest)
 	if quick:
 		return
 	var back := (global_position - from)
@@ -152,8 +247,9 @@ func hurt(from: Vector3) -> void:
 	back = back.normalized() * 0.28
 	var home := position
 	var tw := create_tween()
-	tw.tween_property(self, "position", home + back, 0.07)
-	tw.tween_property(self, "position", home, 0.18)
+	tw.set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(self, "position", home + back, 0.07).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position", home, 0.18).set_ease(Tween.EASE_IN_OUT)
 
 func dodge(from: Vector3) -> void:
 	if quick:
@@ -162,21 +258,25 @@ func dodge(from: Vector3) -> void:
 	var side := Vector3(-v.z, 0, v.x).normalized() * 0.55
 	var home := position
 	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(self, "position", home + side, 0.1).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(model, "rotation:z", 0.26, 0.1)
 	tw.tween_interval(0.12)
 	tw.tween_property(self, "position", home, 0.16)
+	tw.parallel().tween_property(model, "rotation:z", 0.0, 0.16)
 
-func lunge(to: Vector3, back_after: float) -> void:
+## Wind up, then connect on the animation's actual contact frame.
+func lunge(to: Vector3, impact: float) -> void:
 	if quick:
 		return
-	var home := position
-	var v := to - home
-	v.y = 0
-	var reach := maxf(v.length() - 1.25, 0.0)
-	var tw := create_tween()
-	tw.tween_property(self, "position", home + v.normalized() * reach, 0.16).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(back_after)
-	tw.tween_property(self, "position", home, 0.2)
+	var v := to - position
+	var reach := v.normalized() * clampf(v.length() - 1.24, 0.0, 1.05)
+	var dash := minf(0.16, impact * 0.68)
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(model, "position", -reach * 0.18, impact - dash).set_ease(Tween.EASE_OUT)
+	tw.tween_property(model, "position", reach, dash).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.065)
+	tw.tween_property(model, "position", Vector3.ZERO, 0.23).set_ease(Tween.EASE_OUT)
 
 func fall() -> void:
 	_bar.visible = false
@@ -201,16 +301,32 @@ func cheer() -> void:
 
 ## Dim a figure that has taken its turn.
 func set_done(on: bool) -> void:
+	_ring.material_override.set_shader_parameter("spent", on)
 	if on and _shade == null:
 		_shade = StandardMaterial3D.new()
 		_shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_shade.albedo_color = Color(0.03, 0.03, 0.05, 0.5)
 		_shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_overlay(_shade if on else null)
+
+func _overlay(material: Material) -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_overlay = _shade if on else null
+		(mi as MeshInstance3D).material_overlay = material
 
 func refresh() -> void:
-	(_bar.material_override as ShaderMaterial).set_shader_parameter("frac", clampf(float(unit.hp) / maxf(unit.mhp, 1), 0.0, 1.0))
+	var mat := _bar.material_override as ShaderMaterial
+	var hp := clampf(float(unit.hp) / maxf(unit.mhp, 1), 0.0, 1.0)
+	mat.set_shader_parameter("frac", hp)
+	if hp != _fraction:
+		if _drain:
+			_drain.kill()
+		if hp < _fraction and not quick:
+			_drain = create_tween()
+			_drain.tween_interval(0.14)
+			_drain.tween_property(mat, "shader_parameter/trail", hp, 0.32).set_trans(Tween.TRANS_QUAD)
+		else:
+			mat.set_shader_parameter("trail", hp)
+		_fraction = hp
 	var s := ""
 	for k in unit.status:
 		s += str(Rules.STATUS_NAME.get(k, k))[0]

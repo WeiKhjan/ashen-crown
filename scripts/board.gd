@@ -50,6 +50,8 @@ func build(field: Field, stage_mood: String) -> void:
 	_water()
 	_weather()
 	_cursor = _tiles_node(Color(1.0, 0.92, 0.5, 0.8), 0.25)
+	_cursor.material_override.set_shader_parameter("cursor", true)
+	_cursor.material_override.render_priority = 3
 	_cursor.visible = false
 
 # ---------------------------------------------------------------- shape
@@ -137,12 +139,15 @@ func _sky() -> void:
 	env.ssao_radius = 0.8
 	env.ssao_intensity = 1.6
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.65
+	env.glow_bloom = 0.015
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.09
 	env.glow_hdr_threshold = 1.1
 	env.fog_enabled = true
 	env.fog_light_color = Color(m["fog"])
-	env.fog_density = float(m["fog_d"])
+	env.fog_density = float(m["fog_d"]) * 0.68
 	env.fog_sky_affect = 0.25
 	if m.get("indoor", false):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -158,6 +163,12 @@ func _sky() -> void:
 	sun.shadow_bias = 0.04
 	sun.shadow_blur = 1.4
 	add_child(sun)
+	# A cool edge opposite the sun keeps silhouettes legible at dusk.
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-24, 145, 0)
+	fill.light_color = Color("b7d8ff")
+	fill.light_energy = 0.46 if mood in ["hall", "night", "dusk"] else 0.28
+	add_child(fill)
 
 # ---------------------------------------------------------------- ground
 func _noise_tex(freq: float, normal: bool) -> NoiseTexture2D:
@@ -627,6 +638,8 @@ func _water() -> void:
 
 func _weather() -> void:
 	if not MOODS[mood].get("snow", false):
+		if mood in ["dusk", "night", "hall"]:
+			_motes()
 		return
 	var p := CPUParticles3D.new()
 	p.amount = 500
@@ -649,6 +662,36 @@ func _weather() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	p.material_override = m
 	p.position = Vector3(f.w * TILE * 0.5, 12.0, f.h * TILE * 0.5)
+	add_child(p)
+
+## A few fireflies near the grass, or sparks drifting in the throne hall.
+func _motes() -> void:
+	var p := CPUParticles3D.new()
+	p.amount = clampi(f.w * f.h / 2, 45, 140)
+	p.lifetime = 5.0
+	p.preprocess = p.lifetime
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(f.w, 0.36, f.h)
+	p.position = center() + Vector3.UP * 0.46
+	p.direction = Vector3(0.36, 1.0, 0.1)
+	p.spread = 46.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.15
+	p.initial_velocity_max = 0.45
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.23
+	p.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/motes.gdshader")
+	m.set_shader_parameter("light_color", Color("ff9754" if mood == "hall" else "ffda77"))
+	p.material_override = m
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.25, Color.WHITE)
+	fade.add_point(0.65, Color.WHITE)
+	p.color_ramp = fade
 	add_child(p)
 
 # ---------------------------------------------------------------- highlights
@@ -710,3 +753,40 @@ func set_cursor(c: Vector2i) -> void:
 		return
 	_cursor.mesh = _tiles_mesh([c], 0.02, 0.1)
 	_cursor.visible = true
+
+## A chain of inlaid chevrons follows the actual path, including pass-through cells.
+func route(cells: Array) -> void:
+	if cells.size() < 2:
+		clear_tiles(["route"])
+		return
+	if not _hl.has("route"):
+		var marker := MeshInstance3D.new()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("fff1a3")
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.render_priority = 4
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		marker.material_override = mat
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(marker)
+		_hl["route"] = marker
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(1, cells.size()):
+		var start := cell_pos(cells[i - 1])
+		var end := cell_pos(cells[i])
+		var dir := (end - start).normalized()
+		var side := dir.cross(Vector3.UP).normalized()
+		for k in [0.46, 0.83]:
+			var p := start.lerp(end, k)
+			var scale := 1.55 if i == cells.size() - 1 and k > 0.5 else 1.0
+			for sign_x in [-1, 1]:
+				var points := [Vector2(0, 0.24), Vector2(0.26, -0.08), Vector2(0.26, -0.25), Vector2(0, 0.02)]
+				for j in [0, 1, 2, 0, 2, 3]:
+					var local: Vector2 = points[j] * scale
+					var v: Vector3 = p + side * (sign_x * local.x) + dir * local.y
+					v.y = maxf(-0.18, height(v.x, v.z)) + 0.17
+					st.add_vertex(v)
+	_hl.route.mesh = st.commit()
+	_hl.route.visible = true

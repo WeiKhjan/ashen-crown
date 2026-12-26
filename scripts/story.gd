@@ -19,7 +19,8 @@ func stage(kind: String, mood: String) -> void:
 	add_child(back)
 	back.setup(kind, mood)
 	back.radius = 12.0
-	back.height = 4.5
+	back.height = 3.0
+	back.fill_light(back.focus + Vector3(0, 1.5, 4.5), 4.5, 9.0)
 	# The party, standing together.
 	var n := 0
 	for id in Save.order:
@@ -27,7 +28,7 @@ func stage(kind: String, mood: String) -> void:
 		var h: Dictionary = DB.heroes[id]
 		var u := Rules.unit_from_hero(rec)
 		var c := back.board.center()
-		back.add_figure(Looks.build(u.cls, u.tier, u.path if u.path != "" else "a", "player", h.get("look", {}), Rules.weapon_kind(u)), Vector2(c.x - 3.5 + n * 1.1 + (n % 2) * 0.2, c.z + 1.5 + (n % 2) * 0.9))
+		back.add_figure(Looks.build(u.cls, u.tier, u.path if u.path != "" else "a", "player", h.get("look", {}), Rules.weapon_kind(u)), Vector2(c.x + (n - (Save.order.size() - 1) * 0.5) * 1.27, c.z + 1.5 + (n % 2) * 0.9))
 		n += 1
 
 func tell(kind: String, mood: String, lines: Array) -> void:
