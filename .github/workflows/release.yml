@@ -59,12 +59,16 @@ jobs:
           grep -E "version" export_presets.cfg
       - name: Export
         env:
-          # The preview key is in the repository so that every build can update the last one.
-          # It is not a store key: a build for Google Play needs its own, kept as a secret.
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/packaging/preview.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: preview
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+          # "password:base64 of the keystore", alias ashencrown. Every build must be signed with
+          # the same key, or phones refuse it as an update.
+          ANDROID_SIGNING: ${{ secrets.ANDROID_SIGNING }}
         run: |
+          [ -n "$ANDROID_SIGNING" ] || { echo "::error::The repository secret ANDROID_SIGNING is not set"; exit 1; }
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.keystore
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=ashencrown
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=${ANDROID_SIGNING%%:*}
+          echo "::add-mask::$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"
+          printf '%s' "${ANDROID_SIGNING#*:}" | base64 -d > $GODOT_ANDROID_KEYSTORE_RELEASE_PATH
           V=$(cat packaging/VERSION)
           mkdir -p build/windows build/android build/ios && touch build/.gdignore
           godot --headless --path . --export-release Windows build/windows/AshenCrown.exe

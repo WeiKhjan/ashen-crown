@@ -34,16 +34,18 @@ jobs:
             "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
       - name: Emulator build
         env:
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/packaging/preview.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /tmp/test.keystore
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: preview
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/packaging/preview.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/test.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: preview
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           sed -i 's#^architectures/x86_64=false#architectures/x86_64=true#; s#^architectures/arm64-v8a=true#architectures/arm64-v8a=false#' export_presets.cfg
           timeout 900 godot --headless --path . --import > /dev/null 2>&1
           mkdir -p build && touch build/.gdignore
+          # A throwaway key: nothing from this job is published.
+          keytool -genkeypair -keystore /tmp/test.keystore -storetype PKCS12 -alias preview -keyalg RSA -validity 30 -storepass android -keypass android -dname CN=test
           godot --headless --path . --export-release Android build/emu.apk
           # Two that start in a test scene and save the picture the game itself drew, since
           # what reaches a screen without a GPU is a separate matter.
