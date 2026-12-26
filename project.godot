@@ -7,6 +7,7 @@ config/description="原创 Q 版中世纪战棋角色扮演游戏"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.png"
+config/version="0.2.0"
 config/quit_on_go_back=false
 
 [autoload]
@@ -33,8 +34,12 @@ renderer/rendering_method.mobile="mobile"
 renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.mobile=1
 lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+scaling_3d/scale.mobile=0.85
 environment/defaults/default_clear_color=Color(0.55, 0.66, 0.78, 1)
 rendering_device/fallback_to_opengl3=true
 

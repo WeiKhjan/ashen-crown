@@ -133,7 +133,7 @@ func _sky() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 3.2
-	env.ssao_enabled = true
+	env.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
 	env.ssao_radius = 0.8
 	env.ssao_intensity = 1.6
 	env.glow_enabled = true
@@ -236,17 +236,13 @@ func _ground() -> void:
 		st.add_index(i)
 	st.generate_normals()
 	st.generate_tangents()
-	var mi := MeshInstance3D.new()
-	mi.name = "Ground"
-	mi.mesh = st.commit()
 	_detail = _noise_tex(0.02, false)
 	_detail_n = _noise_tex(0.05, true)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
 	m.set_shader_parameter("detail", _detail)
 	m.set_shader_parameter("detail_n", _detail_n)
-	mi.material_override = m
-	add_child(mi)
+	_chunks(st, m, "Ground")
 
 func _tex_mat(folder: String, scale := 0.5, tint := Color.WHITE) -> StandardMaterial3D:
 	var key := folder + str(scale) + tint.to_html()
@@ -302,16 +298,59 @@ static func _box(st: SurfaceTool, at: Vector3, size: Vector3, yaw := 0.0) -> voi
 			st.set_uv(Vector2((pts[k] * u).length(), (pts[k] * v).length()))
 			st.add_vertex(at + b * pts[k])
 
-func _commit(st: SurfaceTool, m: Material, nm: String, shadows := true) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = nm
+const CHUNK := 6.0
+
+func _commit(st: SurfaceTool, m: Material, nm: String, shadows := true) -> void:
 	st.generate_tangents()
-	mi.mesh = st.commit()
-	mi.material_override = m
-	if not shadows:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	return mi
+	_chunks(st, m, nm, shadows)
+
+## Add a finished mesh in square pieces. The phone renderer lights each mesh with only
+## its 8 nearest lamps, so one mesh across the whole field would leave rooms dark.
+func _chunks(st: SurfaceTool, m: Material, nm: String, shadows := true) -> void:
+	var a := st.commit_to_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+	var lots := {}
+	for i in range(0, idx.size(), 3):
+		var c := (v[idx[i]] + v[idx[i + 1]] + v[idx[i + 2]]) / 3.0
+		var key := Vector2i(int(floor(c.x / CHUNK)), int(floor(c.z / CHUNK)))
+		if not lots.has(key):
+			lots[key] = []
+		lots[key].append(i)
+	for key in lots:
+		var used := {}
+		var order := PackedInt32Array()
+		var out_idx := PackedInt32Array()
+		for i in lots[key]:
+			for k in 3:
+				var old := idx[i + k]
+				if not used.has(old):
+					used[old] = order.size()
+					order.append(old)
+				out_idx.append(used[old])
+		var piece := []
+		piece.resize(Mesh.ARRAY_MAX)
+		for ch in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+			if a[ch] == null:
+				continue
+			var src = a[ch]
+			var dst = src.duplicate()
+			var n := 4 if ch == Mesh.ARRAY_TANGENT else 1
+			dst.resize(order.size() * n)
+			for j in order.size():
+				for q in n:
+					dst[j * n + q] = src[order[j] * n + q]
+			piece[ch] = dst
+		piece[Mesh.ARRAY_INDEX] = out_idx
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, piece)
+		var mi := MeshInstance3D.new()
+		mi.name = "%s_%d_%d" % [nm, key.x, key.y]
+		mi.mesh = mesh
+		mi.material_override = m
+		if not shadows:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 func _each(letters: String, fn: Callable) -> int:
 	var n := 0
@@ -664,7 +703,7 @@ func _tiles_node(tint: Color, pulse := 0.12) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func _tiles_mesh(cells: Array, inset := 0.07, lift := 0.07) -> ArrayMesh:
+func _tiles_mesh(cells: Array, inset := 0.07, lift := 0.11) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 3
@@ -708,5 +747,5 @@ func set_cursor(c: Vector2i) -> void:
 	if not f.in_map(c):
 		_cursor.visible = false
 		return
-	_cursor.mesh = _tiles_mesh([c], 0.02, 0.1)
+	_cursor.mesh = _tiles_mesh([c], 0.02, 0.13)
 	_cursor.visible = true

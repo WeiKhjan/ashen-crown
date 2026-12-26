@@ -3,6 +3,7 @@ class_name DB
 
 static var terrain := {}
 static var classes := {}
+static var paths := {}      # class -> {"a", "b", "aa", "ab", "ba", "bb"} -> what that promotion is
 static var skills := {}
 static var items := {}
 static var heroes := {}
@@ -13,6 +14,7 @@ static var stages: Array = []
 static func _static_init() -> void:
 	terrain = _read("res://data/terrain.json")
 	classes = _read("res://data/classes.json")
+	paths = _read("res://data/paths.json")
 	skills = _read("res://data/skills.json")
 	items = _read("res://data/items.json")
 	heroes = _read("res://data/heroes.json")

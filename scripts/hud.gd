@@ -7,6 +7,7 @@ signal action(id: String)
 signal confirmed(ok: bool)
 signal picked(id: String)
 signal end_turn
+signal back
 signal _next
 signal _answer(i: int)
 
@@ -34,6 +35,7 @@ var _dlg: Control
 var _dlg_name: Label
 var _dlg_text: RichTextLabel
 var _dlg_face: TextureRect
+var _views: Array = []
 var _modal: Control
 var _toast: Label
 var _duel: PanelContainer
@@ -42,6 +44,7 @@ var _end: Button
 var _tip: Label
 var _head: Control
 var _fast: Button
+var _cancel: Button
 var _faces := {}
 var _duel_pair: Array = []
 
@@ -104,10 +107,11 @@ static func rich(min_size := Vector2(260, 0)) -> RichTextLabel:
 func _ready() -> void:
 	layer = 5
 	root = Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = make_theme()
 	add_child(root)
+	Device.fit(root)
+	get_viewport().size_changed.connect(func() -> void: Device.fit(root))
 	# Stage title and goal.
 	var head := PanelContainer.new()
 	_head = head
@@ -140,11 +144,15 @@ func _ready() -> void:
 	_fast.visible = false
 	root.add_child(_fast)
 	_set_speed()
+	# Step back without a right mouse button.
+	_cancel = button("取消", 130)
+	pin(_cancel, Control.PRESET_CENTER_RIGHT, -16, 0)
+	_cancel.pressed.connect(func() -> void: back.emit())
+	_cancel.visible = false
+	root.add_child(_cancel)
 	# Unit card.
 	_card = PanelContainer.new()
-	_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_card.position = Vector2(14, -14)
+	pin(_card, Control.PRESET_BOTTOM_LEFT, 14, -14)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card_text = rich(Vector2(360, 0))
 	_card.add_child(_card_text)
@@ -152,26 +160,17 @@ func _ready() -> void:
 	root.add_child(_card)
 	# Action menu.
 	_menu = VBoxContainer.new()
-	_menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	_menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_menu.position = Vector2(-24, 0)
+	pin(_menu, Control.PRESET_CENTER_RIGHT, -24, 0)
 	_menu.add_theme_constant_override("separation", 8)
 	_menu.visible = false
 	root.add_child(_menu)
 	_list = PanelContainer.new()
-	_list.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	_list.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_list.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_list.position = Vector2(-24, 0)
+	pin(_list, Control.PRESET_CENTER_RIGHT, -24, 0)
 	_list.visible = false
 	root.add_child(_list)
 	# Forecast.
 	_fore = PanelContainer.new()
-	_fore.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_fore.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_fore.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_fore.position = Vector2(0, -16)
+	pin(_fore, Control.PRESET_CENTER_BOTTOM, 0, -16)
 	var fv := VBoxContainer.new()
 	_fore_text = rich(Vector2(440, 0))
 	fv.add_child(_fore_text)
@@ -190,10 +189,7 @@ func _ready() -> void:
 	root.add_child(_fore)
 	# Combat strip.
 	_duel = PanelContainer.new()
-	_duel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_duel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_duel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_duel.position = Vector2(0, -40)
+	pin(_duel, Control.PRESET_CENTER_BOTTOM, 0, -40)
 	_duel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_duel_text = rich(Vector2(700, 0))
 	_duel.add_child(_duel_text)
@@ -215,9 +211,7 @@ func _ready() -> void:
 	_banner.visible = false
 	root.add_child(_banner)
 	_toast = Label.new()
-	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.position = Vector2(0, 96)
+	pin(_toast, Control.PRESET_CENTER_TOP, 0, 96)
 	_toast.add_theme_font_size_override("font_size", 22)
 	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
 	_toast.add_theme_constant_override("outline_size", 8)
@@ -262,6 +256,10 @@ func _set_speed() -> void:
 func show_end(on: bool) -> void:
 	_end.visible = on
 	_fast.visible = on or _fast.visible
+
+## The cancel button, while the player is choosing a tile or a target.
+func show_cancel(on: bool) -> void:
+	_cancel.visible = on
 
 func tip(s: String) -> void:
 	_tip.text = s
@@ -356,7 +354,7 @@ func show_list(title: String, rows: Array) -> void:
 	back.pressed.connect(func() -> void: picked.emit(""))
 	v.add_child(back)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(360, minf(560.0, 80.0 + rows.size() * 76.0))
+	sc.custom_minimum_size = Vector2(360, minf(root.size.y - 60.0, 112.0 + rows.size() * 80.0))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.add_child(v)
 	_list.add_child(sc)
@@ -458,14 +456,20 @@ func face(key: String) -> Texture2D:
 		var h: Dictionary = DB.heroes[key]
 		var rec: Dictionary = Save.party.get(key, {})
 		var path := str(rec.get("path", "a"))
-		look = Looks.build(str(h["cls"]), int(rec.get("tier", Rules.tier_for_level(str(h["cls"]), int(h["lv"])))), path if path != "" else "a", "player", h.get("look", {}), "")
+		look = Looks.build(str(h["cls"]), Rules.tier_for_level(str(h["cls"]), int(rec.get("lv", h["lv"]))), path if path != "" else "a", "player", h.get("look", {}), "")
 	elif DB.npcs.has(key):
 		var n: Dictionary = DB.npcs[key]
 		look = Looks.build(str(n.get("cls", "warlord")), int(n.get("tier", 0)), "a", str(n.get("team", "enemy")), n.get("look", {}), "")
 	else:
 		return null
+	var vp := _figure(look, Vector2i(256, 256), false)
+	_faces[key] = vp
+	return vp.get_texture()
+
+## A figure in its own little world: head and shoulders, or all of it.
+func _figure(look: Dictionary, size: Vector2i, whole: bool) -> SubViewport:
 	var vp := SubViewport.new()
-	vp.size = Vector2i(256, 256)
+	vp.size = size
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -490,10 +494,12 @@ func face(key: String) -> Texture2D:
 	cam.fov = 24.0
 	vp.add_child(cam)
 	var head := 1.18 * fig.scale.y / Chibi.SIZE
-	cam.look_at_from_position(Vector3(0.1, head + 0.05, 2.5), Vector3(0, head, 0))
+	if whole:
+		cam.look_at_from_position(Vector3(0.2, head * 0.85, 4.6), Vector3(0, head * 0.63, 0))
+	else:
+		cam.look_at_from_position(Vector3(0.1, head + 0.05, 2.5), Vector3(0, head, 0))
 	add_child(vp)
-	_faces[key] = vp
-	return vp.get_texture()
+	return vp
 
 func _drop_faces() -> void:
 	for k in _faces:
@@ -533,11 +539,21 @@ func dialog(lines: Array) -> void:
 func modal(title: String, body: String, buttons: Array, wide := 520.0) -> int:
 	if quiet:
 		return 0
+	var r := rich(Vector2(wide, 0))
+	r.text = body
+	return await _ask(title, r, wide, buttons)
+
+## The same around any content; `wide` is its width.
+func _ask(title: String, r: Control, wide: float, buttons: Array, gap := 14, min_w := 160.0) -> int:
 	if _modal:
 		_modal.queue_free()
 	_modal = ColorRect.new()
 	(_modal as ColorRect).color = Color(0, 0, 0, 0.55)
 	_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in [SIDE_LEFT, SIDE_TOP]:   # past the safe margins, to the screen's edge
+		_modal.set_offset(side, -200.0)
+	for side in [SIDE_RIGHT, SIDE_BOTTOM]:
+		_modal.set_offset(side, 200.0)
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var p := PanelContainer.new()
@@ -550,14 +566,15 @@ func modal(title: String, body: String, buttons: Array, wide := 520.0) -> int:
 	t.add_theme_font_size_override("font_size", 28)
 	t.add_theme_color_override("font_color", GOLD)
 	v.add_child(t)
-	var r := rich(Vector2(wide, 0))
-	r.text = body
-	v.add_child(r)
+	var sc := ScrollContainer.new()   # long pages scroll on a short screen
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.add_child(r)
+	v.add_child(sc)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", gap)
 	for i in buttons.size():
-		var b := button(str(buttons[i]), 160)
+		var b := button(str(buttons[i]), min_w)
 		b.pressed.connect(func() -> void: _answer.emit(i))
 		h.add_child(b)
 	v.add_child(h)
@@ -565,12 +582,14 @@ func modal(title: String, body: String, buttons: Array, wide := 520.0) -> int:
 	cc.add_child(p)
 	_modal.add_child(cc)
 	root.add_child(_modal)
+	await get_tree().process_frame
+	sc.custom_minimum_size = Vector2(wide, minf((r.get_content_height() if r is RichTextLabel else r.get_combined_minimum_size().y) + 4.0, root.size.y - 190.0))
 	var i: int = await _answer
 	_modal.queue_free()
 	_modal = null
 	return i
 
-func level_up(u: Unit, res: Dictionary) -> void:
+func level_up(u: Unit, res: Dictionary, title := "") -> void:
 	var rows := ""
 	for k in Rules.STATS:
 		var v: int = {"hp": u.mhp, "mp": u.mmp, "atk": u.atk, "def": u.def, "mag": u.mag, "spd": u.spd}[k]
@@ -580,14 +599,71 @@ func level_up(u: Unit, res: Dictionary) -> void:
 		rows += "\n[color=#e2bd6a]✦ %s 晋升为「%s」！[/color]" % [res["from_title"], Rules.class_title(u)]
 	for s in res["new_skills"]:
 		rows += "\n[color=#e2bd6a]✦ 习得「%s」[/color]" % DB.skills[s]["name"]
-	await modal("%s 升到 Lv %d" % [u.name, u.lv], rows, ["好"], 320.0)
+	await modal(title if title != "" else "%s 升到 Lv %d" % [u.name, u.lv], rows, ["好"], 320.0)
 
-## The branch at a promotion: returns "a" or "b".
+## The branch at a promotion, both shown as they will look: returns "a" or "b".
 func choose_path(u: Unit) -> String:
-	var c := Rules.cls_of(u)
-	var alt: Dictionary = c["alt"]
-	var a_name := str(c["tiers"][int(alt["at"])]["name"])
-	var b_name := str(alt["tiers"][0]["name"])
-	var body := "%s 可以晋升了。选一条路：\n\n[color=#e2bd6a]%s[/color]　稳扎稳打的正统路线。\n[color=#e2bd6a]%s[/color]　%s" % [u.name, a_name, b_name, alt.get("desc", "")]
-	var i := await modal("晋升", body, [a_name, b_name])
+	if quiet:
+		return "a"
+	var tree: Dictionary = DB.paths[u.cls]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	var names := []
+	for b in ["a", "b"]:
+		var p: String = u.path + b
+		var n: Dictionary = tree[p]
+		names.append(str(n["name"]))
+		var col := HBoxContainer.new()
+		col.add_theme_constant_override("separation", 10)
+		var vp := _figure(Looks.build(u.cls, p.length(), p, "player", u.look, Rules.weapon_kind(u)), Vector2i(280, 480), true)
+		_views.append(vp)
+		var pic := TextureRect.new()
+		pic.texture = vp.get_texture()
+		pic.custom_minimum_size = Vector2(140, 240)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		col.add_child(pic)
+		var t := rich(Vector2(300, 0))
+		t.text = path_text(u.cls, p, true)
+		col.add_child(t)
+		row.add_child(col)
+	var i := await _ask("%s 的晋升　·　选择一条路" % u.name, row, 930.0, names, 290, 180.0)
+	for vp in _views:
+		vp.queue_free()
+	_views = []
 	return "b" if i == 1 else "a"
+
+## One promotion in words. `more` adds the promotions that open after it.
+static func path_text(cls: String, p: String, more: bool) -> String:
+	var n: Dictionary = DB.paths[cls][p]
+	var t := "[font_size=22][color=#e2bd6a]%s[/color][/font_size]\n[font_size=16]%s[/font_size]\n" % [n["name"], n["desc"]]
+	var up := []
+	for k in Rules.STATS:
+		if int(n["promo"].get(k, 0)) > 0:
+			up.append("%s\u2060+%d" % [Rules.STAT_NAME[k], int(n["promo"][k])])
+	t += "[font_size=15][color=#7dff9a]%s[/color]" % "　".join(up)
+	var tr := Rules.traits(n)
+	if tr != "":
+		t += "\n[color=#9ad8ff]%s[/color]" % tr
+	for s in n["skills"]:
+		t += "\n[color=#e2bd6a]%s[/color]（Lv %d）[color=#b3a78e]%s[/color]" % [DB.skills[s[1]]["name"], int(s[0]), DB.skills[s[1]]["desc"]]
+	if more and p.length() == 1:
+		t += "\n[color=#b3a78e]日后可转：[/color]%s／%s" % [DB.paths[cls][p + "a"]["name"], DB.paths[cls][p + "b"]["name"]]
+	return t + "[/font_size]"
+
+## The whole tree of one hero's class, with the way taken so far marked.
+func show_tree(u: Unit) -> void:
+	var tree: Dictionary = DB.paths[u.cls]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	for b in ["a", "b"]:
+		var t := rich(Vector2(450, 0))
+		var s := ""
+		for p in [b, b + "a", b + "b"]:
+			var mark := "[color=#7dff9a]✔ [/color]" if u.path.begins_with(p) else ("[color=#8a7f6a]✕ 已走另一条路 [/color]" if not p.begins_with(u.path.substr(0, p.length())) else "")
+			s += "[font_size=14][color=#b3a78e]%s Lv %d[/color]　%s[/font_size]\n" % ["第一次转职" if p.length() == 1 else "第二次转职", int(Rules.cls_of(u)["tiers"][p.length()]["lv"]), mark]
+			s += path_text(u.cls, p, false) + "\n\n"
+		t.text = s.strip_edges()
+		row.add_child(t)
+	await _ask("%s 的转职路线" % u.name, row, 950.0, ["关闭"])

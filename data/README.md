@@ -5,7 +5,8 @@ Everything the story and battles are made of lives here as JSON, separate from t
 | File | What it holds |
 |---|---|
 | `terrain.json` | Map tiles by letter: move cost per move type (`foot`, `armor`; 99 = impassable), defence %, avoid %, healing per turn |
-| `classes.json` | Classes: weapon type, move type, base stats, growth per level, tier names by level, skills learned by level, optional `alt` branch (the B route chosen at tier `at`) |
+| `classes.json` | Classes: weapon type, move type, base stats, growth per level, tier names by level, skills learned before the first promotion |
+| `paths.json` | The promotion tree of each hero class: `a`/`b` at the second tier, then `aa`/`ab`/`ba`/`bb`. Each has a name, description, growth, one-time `promo` bonus, skills, and optional `range`, `mov`, `crit`, `avoid`, `regen` |
 | `skills.json` | Skills and spells |
 | `items.json` | Weapons, armour, accessories, consumables |
 | `heroes.json` | The player's heroes |

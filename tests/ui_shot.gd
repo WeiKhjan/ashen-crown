@@ -15,6 +15,7 @@ func _ready() -> void:
 		if kv.size() == 2:
 			args[kv[0]] = kv[1]
 	Sfx.mute = true
+	Device.apply(get_window())
 	Save.new_game()
 	for id in ["gareth", "elinor", "sera", "bruno"]:
 		Save.add_hero(id)
@@ -50,6 +51,26 @@ func _ready() -> void:
 				out.fill(Color("241d18"))
 				out.blend_rect(img, Rect2i(0, 0, 256, 256), Vector2i.ZERO)
 				out.save_png("%s/icon.png" % args["out"])
+			"path", "tree":
+				Save.new_game()
+				var h := Hud.new()
+				n = h
+				add_child(h)
+				h.bare()
+				var hero := str(args.get("hero", "rayne"))
+				var u := Rules.unit_from_hero(Rules.new_hero(hero, 7))
+				if what == "tree":
+					u.path = "b"
+					h.show_tree(u)
+				else:
+					h.choose_path(u)
+			"epilogue":
+				n = Story.new()
+				add_child(n)
+				for id in DB.heroes:
+					Save.add_hero(id)
+				(n as Story).stage("title", "day")
+				(n as Story).epilogue("", DB.story["endings"]["crown"]["epilogue"])
 			"story":
 				n = Story.new()
 				add_child(n)

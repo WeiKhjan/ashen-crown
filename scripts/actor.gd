@@ -137,6 +137,12 @@ func strike(heavy := false) -> Array:
 	ap.queue("Idle")
 	return [float(Chibi.IMPACT.get(clip, total * 0.45)) / speed, total]
 
+## Throw what is in the hand: a knife at someone out of reach.
+func hurl() -> Array:
+	var total := play("OverhandThrow", 1.2)
+	ap.queue("Idle")
+	return [float(Chibi.IMPACT["OverhandThrow"]) / 1.2, total]
+
 func cast() -> Array:
 	var total := play("Spell_Simple_Shoot", 1.0)
 	ap.queue("Idle")

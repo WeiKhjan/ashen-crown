@@ -6,7 +6,8 @@ European medieval world, and every fight played out right on the map — no sepa
 - **Turn-based grid battles**: move, attack, skills, items, counterattacks, flanking and high ground,
   terrain cover, weapon match-ups, status effects.
 - **On-map combat**: the camera pushes in and the figures swing, shoot, cast, flinch and fall where they stand.
-- **Eight heroes** who level up, promote through three ranks and choose between two career branches.
+- **Eight heroes, each with their own promotion tree**: a choice at level 7 and another at level 13, four final
+  classes per hero and 32 in all, each with its own skills, traits and outfit.
 - **Eight chapters** with dialogue, mid-battle events and reinforcements, four kinds of victory
   (rout, defeat the leader, reach a point, hold out), a camp with equipment and a merchant, and two endings.
 - **Characters built in code**: one rigged body dressed in layered cloth, mail, plate and fur
@@ -21,7 +22,11 @@ European medieval world, and every fight played out right on the map — no sepa
 
 ## Play
 
-Open the folder in **Godot 4.6** and press Play, or export it with Godot's standard export templates.
+Installers for **Windows** and **Android**, and an unsigned package for **iOS**, are on this repository's
+Releases page. To make a new release, raise `packaging/VERSION` (and the version numbers in
+`export_presets.cfg`; Android needs a higher `version/code`) and push to `main`.
+
+To work on the game, open the folder in **Godot 4.6** and press Play.
 
 | | |
 |---|---|
@@ -31,7 +36,7 @@ Open the folder in **Godot 4.6** and press Play, or export it with Godot's stand
 | Drag | pan the camera |
 | Wheel / pinch | zoom |
 | Q / E | turn the camera |
-| Right click / Esc | step back |
+| Right click / Esc / 取消 / Android back | step back |
 | Space | end the turn |
 
 ## Layout

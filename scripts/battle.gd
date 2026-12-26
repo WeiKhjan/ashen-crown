@@ -7,6 +7,8 @@ signal finished(result: String)   # "win" | "lose" | "timeout"
 
 const STATUS_TURNS := {"stun": 1, "sleep": 2, "slow": 3, "poison": 3, "blind": 3}
 const TURN_CAP := 80
+const IDLE_TIP := "点选己方单位下令　·　拖动平移　·　滚轮缩放　·　右键取消"
+const IDLE_TIP_PHONE := "点选己方单位下令　·　单指拖动平移　·　双指缩放"
 
 var stage: Dictionary
 var f := Field.new()
@@ -17,7 +19,11 @@ var auto := false       # the AI plays the heroes too, and nothing waits (tests)
 var salt := 0
 var no_story := false
 var turn := 1
-var state := "busy"     # idle | move | menu | list | target | confirm | busy
+var state := "busy":    # idle | move | menu | list | target | confirm | busy
+	set(v):
+		state = v
+		if hud:
+			hud.show_cancel(v == "move" or v == "target")
 var result := ""
 var rng := RandomNumberGenerator.new()
 var stats := {"blows": 0, "skills": 0, "falls": 0, "levels": 0}
@@ -60,6 +66,7 @@ func start(stage_def: Dictionary, auto_play := false) -> void:
 	hud.set_turn(1)
 	hud.action.connect(_on_action)
 	hud.picked.connect(_on_picked)
+	hud.back.connect(_back)
 	hud.end_turn.connect(func() -> void:
 		if state == "idle":
 			_end_player_turn())
@@ -87,6 +94,7 @@ func start(stage_def: Dictionary, auto_play := false) -> void:
 		_add(u)
 		n += 1
 	_face_foes()
+	await _settle_paths()
 	await hud.banner(str(stage.get("title", "")), 1.1)
 	await _player_phase()
 
@@ -138,7 +146,7 @@ func _pos(u: Unit) -> Vector3:
 func _begin_phase(team: String) -> void:
 	for u in f.team(team):
 		var tr := f.terr(u.cell())
-		var heal := int(tr.get("heal", 0))
+		var heal := int(tr.get("heal", 0)) + int(Rules.node(u).get("regen", 0))
 		if heal > 0 and u.hp < u.mhp:
 			var amt := mini(u.mhp - u.hp, int(ceil(u.mhp * heal / 100.0)))
 			u.hp += amt
@@ -186,7 +194,7 @@ func _player_phase() -> void:
 			await _end_player_turn()
 		return
 	hud.show_end(true)
-	hud.tip("点选己方单位下令　·　拖动平移　·　滚轮缩放　·　右键取消")
+	hud.tip(IDLE_TIP_PHONE if Device.phone() else IDLE_TIP)
 	state = "idle"
 
 func _lord() -> Unit:
@@ -316,7 +324,8 @@ func _blow(a: Unit, d: Unit) -> int:
 	var far := Field.dist(a.cell(), d.cell()) > 1
 	var kind := Rules.weapon_kind(a)
 	var caster := Rules.type_of(a) == "mage"
-	var t: Array = _actor(a).cast() if caster else _actor(a).strike(crit)
+	var knife := far and kind == "dagger"
+	var t: Array = _actor(a).cast() if caster else (_actor(a).hurl() if knife else _actor(a).strike(crit))
 	if not far and not caster:
 		_actor(a).lunge(_pos(d), float(t[0]) + 0.1)
 	Sfx.play("swing_heavy" if crit else "swing")
@@ -325,7 +334,7 @@ func _blow(a: Unit, d: Unit) -> int:
 		var from := _pos(a) + Vector3(0, 1.0, 0)
 		var to := _pos(d) + Vector3(0, 0.8, 0)
 		if not auto:
-			if kind == "bow":
+			if kind == "bow" or knife:
 				Fx.arrow(self, from, to, 0.22)
 			else:
 				Fx.bolt(self, from, to, Color("b9a0ff"), 0.22)
@@ -401,7 +410,8 @@ func _cast(u: Unit, sid: String, aim: Vector2i) -> void:
 	_focus(_pos(u), mid)
 	Fx.text(self, _pos(u) + Vector3(0, 2.5, 0), str(sk["name"]), Color("ffe08a"), 60)
 	var phys: bool = sk["kind"] == "phys"
-	var t0: Array = _actor(u).strike(true) if phys else _actor(u).cast()
+	var knife := phys and Rules.weapon_kind(u) == "dagger" and int(sk["range"][1]) > 1
+	var t0: Array = _actor(u).hurl() if knife else (_actor(u).strike(true) if phys else _actor(u).cast())
 	if phys and Field.dist(u.cell(), aim) == 1 and not sk.has("line"):
 		_actor(u).lunge(mid, float(t0[0]) + 0.1)
 	await _wait(float(t0[0]))
@@ -438,6 +448,12 @@ func _apply_skill(u: Unit, t: Unit, sk: Dictionary, fx: String) -> int:
 				dmg = int(round(dmg * 1.5))
 				Fx.text(self, at + Vector3(0, 2.75, 0), "暴击！", Color("ffb040"), 64)
 			_hurt(t, dmg, _pos(u))
+			if sk.has("drain") and u.hp > 0:
+				var back := mini(u.mhp - u.hp, int(round(dmg * float(sk["drain"]))))
+				if back > 0:
+					u.hp += back
+					Fx.text(self, _pos(u) + Vector3(0, 2.05, 0), "+%d" % back, Color("7dff9a"), 60)
+					_actor(u).refresh()
 			if sk.has("status") and t.hp > 0 and rng.randi_range(1, 100) <= Field.status_chance(u, t, sk):
 				_afflict(t, str(sk["status"]), sk)
 			return Rules.exp_for(u, t, t.hp <= 0)
@@ -501,6 +517,22 @@ func _use_item(u: Unit, t: Unit, item: String) -> void:
 	_actor(t).refresh()
 	await _wait(0.5)
 
+func _coin() -> String:
+	return "b" if rng.randf() < 0.5 else "a"
+
+## Someone joined above the level of a promotion: they choose it as they arrive.
+func _settle_paths() -> void:
+	for u in f.team("player"):
+		if not Rules.pending(u):
+			continue
+		var res := Rules.no_gains()
+		while Rules.pending(u):
+			Rules.choose_path(u, _coin() if auto else await hud.choose_path(u), res)
+		_actor(u).rebuild()
+		_actor(u).face(u.dir, true)
+		_actor(u).refresh()
+		await hud.level_up(u, res, "%s 晋升" % u.name)
+
 # ---------------------------------------------------------------- experience
 func _gain(u: Unit, amount: int) -> void:
 	if not u.hero or amount <= 0 or u.lv >= Rules.LEVEL_CAP or u.hp <= 0 or result != "":
@@ -511,9 +543,8 @@ func _gain(u: Unit, amount: int) -> void:
 		u.exp -= 100
 		stats["levels"] += 1
 		var res := Rules.level_up(u, rng)
-		if res["choose"]:
-			var path := ("b" if rng.randf() < 0.5 else "a") if auto else await hud.choose_path(u)
-			Rules.choose_path(u, path, res)
+		while Rules.pending(u):
+			Rules.choose_path(u, _coin() if auto else await hud.choose_path(u), res)
 		if res["promoted"]:
 			_actor(u).rebuild()
 			_actor(u).face(u.dir, true)
@@ -626,6 +657,11 @@ func _finish(how: String) -> void:
 	finished.emit(how)
 
 # ---------------------------------------------------------------- the player's orders
+## Android's back button or gesture.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back()
+
 func _unhandled_input(e: InputEvent) -> void:
 	if auto:
 		return
@@ -771,7 +807,7 @@ func _deselect() -> void:
 	_sel = null
 	board.clear_tiles(["move", "attack", "skill", "heal", "area"])
 	hud.hide_menu()
-	hud.tip("点选己方单位下令　·　拖动平移　·　滚轮缩放　·　右键取消")
+	hud.tip(IDLE_TIP_PHONE if Device.phone() else IDLE_TIP)
 	state = "idle"
 
 func _move_sel(c: Vector2i) -> void:
@@ -971,5 +1007,5 @@ func _done() -> void:
 		await _wait(0.3)
 		await _end_player_turn()
 	else:
-		hud.tip("点选己方单位下令　·　拖动平移　·　滚轮缩放　·　右键取消")
+		hud.tip(IDLE_TIP_PHONE if Device.phone() else IDLE_TIP)
 		state = "idle"

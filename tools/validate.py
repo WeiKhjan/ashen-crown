@@ -6,12 +6,20 @@ load = lambda f: json.load(open(os.path.join(root, f), encoding='utf8'))
 terrain, classes, skills, items, heroes, npcs = (load(f + '.json') for f in ['terrain', 'classes', 'skills', 'items', 'heroes', 'npcs'])
 errs = []
 def err(where, msg): errs.append(f'{where}: {msg}')
+paths = load('paths.json')
 for cid, c in classes.items():
-    for lst in [c.get('skills', [])] + ([c['alt']['skills']] if 'alt' in c else []):
+    lists = [c.get('skills', [])]
+    if cid in paths:
+        if sorted(paths[cid]) != ['a', 'aa', 'ab', 'b', 'ba', 'bb']: err(cid, 'needs the paths a, b, aa, ab, ba, bb')
+        for p, n in paths[cid].items():
+            lists.append(n['skills'])
+            if not n.get('name') or not n.get('desc') or not n.get('promo') or not n.get('growth'): err(cid, f'path {p} is incomplete')
+    for lst in lists:
         for lv, sk in lst:
             if sk not in skills: err(cid, f'unknown skill {sk}')
 for hid, h in heroes.items():
     if h['cls'] not in classes: err(hid, 'unknown class')
+    if h['cls'] not in paths: err(hid, 'class has no promotion tree')
     for k in ['weapon', 'armor']:
         if h.get(k) and h[k] not in items: err(hid, f'unknown item {h[k]}')
 def walkable(t, mv='foot'): return terrain[t]['cost'][mv] < 99

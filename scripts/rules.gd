@@ -2,7 +2,7 @@ class_name Rules
 ## Numbers and rules that do not need the map: stats, classes, levels.
 
 const STATS := ["hp", "mp", "atk", "def", "mag", "spd"]
-const STAT_NAME := {"hp": "生命", "mp": "魔力", "atk": "攻击", "def": "防御", "mag": "法力", "spd": "敏捷"}
+const STAT_NAME := {"hp": "生命", "mp": "魔力", "atk": "攻击", "def": "防御", "mag": "法力", "spd": "敏捷", "mov": "移动"}
 const STATUS_NAME := {"stun": "晕眩", "slow": "迟缓", "poison": "中毒", "sleep": "沉睡", "blind": "目盲"}
 const TYPE_NAME := {"sword": "剑", "lance": "枪", "axe": "斧", "bow": "弓", "mage": "法", "cleric": "圣", "dagger": "匕", "ash": "烬"}
 ## ADV[attacker type][defender type] = damage multiplier.
@@ -21,15 +21,18 @@ const WEAPON_LOOK := {"sword": "sword", "lance": "lance", "axe": "axe", "bow": "
 static func cls_of(u: Unit) -> Dictionary:
 	return DB.classes[u.cls]
 
-static func alt_of(u: Unit):
-	var a = cls_of(u).get("alt")
-	return a if a != null and u.path == "b" and u.tier >= int(a["at"]) else null
+## The promotions a unit counts as having: a choice not made yet reads as the first branch.
+static func path_of(u: Unit) -> String:
+	return u.path.rpad(u.tier, "a").substr(0, u.tier)
+
+## The promotion the unit stands on ({} before the first one, or for classes without a tree).
+static func node(u: Unit) -> Dictionary:
+	return DB.paths.get(u.cls, {}).get(path_of(u), {})
 
 static func tier_def(u: Unit) -> Dictionary:
-	var a = alt_of(u)
-	if a != null:
-		var at: Array = a["tiers"]
-		return at[mini(u.tier - int(a["at"]), at.size() - 1)]
+	var n := node(u)
+	if not n.is_empty():
+		return n
 	var t: Array = cls_of(u)["tiers"]
 	return t[mini(u.tier, t.size() - 1)]
 
@@ -45,8 +48,7 @@ static func tier_for_level(cls_id: String, lv: int) -> int:
 	return t
 
 static func growth_of(u: Unit) -> Dictionary:
-	var a = alt_of(u)
-	return a["growth"] if a != null else cls_of(u)["growth"]
+	return node(u).get("growth", cls_of(u)["growth"])
 
 static func type_of(u: Unit) -> String:
 	return str(cls_of(u)["type"])
@@ -82,7 +84,7 @@ static func spd_of(u: Unit) -> int:
 	return maxi(0, u.spd + gear(u, "spd") + buff(u, "spd") - (4 if u.status.has("slow") else 0))
 
 static func mov_of(u: Unit) -> int:
-	var m := int(cls_of(u)["mov"]) + buff(u, "mov")
+	var m := int(node(u).get("mov", cls_of(u)["mov"])) + buff(u, "mov")
 	if u.status.has("slow"):
 		m -= 2
 	return maxi(1, m)
@@ -95,8 +97,11 @@ static func can_act(u: Unit) -> bool:
 	return u.hp > 0 and not u.status.has("stun") and not u.status.has("sleep")
 
 static func skills_of(u: Unit) -> Array:
-	var a = alt_of(u)
-	var list: Array = a["skills"] if a != null and a.has("skills") else cls_of(u).get("skills", [])
+	var list: Array = (cls_of(u).get("skills", []) as Array).duplicate()
+	var tree: Dictionary = DB.paths.get(u.cls, {})
+	var p := path_of(u)
+	for i in range(1, p.length() + 1):
+		list.append_array(tree.get(p.substr(0, i), {}).get("skills", []))
 	var out := []
 	for s in list:
 		if u.lv >= int(s[0]) and DB.skills.has(s[1]) and not out.has(s[1]):
@@ -128,15 +133,16 @@ static func adv(a: Unit, d: Unit) -> float:
 	return float(ADV.get(type_of(a), {}).get(type_of(d), 1.0))
 
 # ---------------------------------------------------------------- making units
-static func _grown(cls_id: String, lv: int, bonus: Dictionary) -> Dictionary:
+static func _grown(cls_id: String, lv: int, bonus: Dictionary, promos := true) -> Dictionary:
 	var c: Dictionary = DB.classes[cls_id]
 	var out := {}
 	for k in STATS:
 		out[k] = int(round(float(c["base"][k]) + float(c["growth"][k]) * (lv - 1) + float(bonus.get(k, 0))))
 	var tier := tier_for_level(cls_id, lv)
-	for t in tier:
+	for t in (tier if promos else 0):
+		var p: Dictionary = DB.paths[cls_id]["a".repeat(t + 1)]["promo"] if DB.paths.has(cls_id) else c.get("promo", {})
 		for k in STATS:
-			out[k] += int(c.get("promo", {}).get(k, 0))
+			out[k] += int(p.get(k, 0))
 	return out
 
 ## The best weapon of a kind a fighter of this level would carry.
@@ -191,12 +197,13 @@ static func make_foe(spec: Dictionary, team: String, hard := 1.0) -> Unit:
 	u.dir = Vector2i(0, 1)
 	return u
 
-## A hero's saved record, fresh from heroes.json; at least level min_lv.
+## A hero's saved record, fresh from heroes.json; at least level min_lv. Promotions they
+## are already due stay open (see pending) so that the player chooses them.
 static func new_hero(id: String, min_lv := 1) -> Dictionary:
 	var h: Dictionary = DB.heroes[id]
 	var lv := maxi(int(h["lv"]), min_lv)
-	var s := _grown(str(h["cls"]), lv, h.get("bonus", {}))
-	return {"id": id, "cls": h["cls"], "lv": lv, "exp": 0, "tier": tier_for_level(str(h["cls"]), lv), "path": "a" if tier_for_level(str(h["cls"]), lv) > 0 else "",
+	var s := _grown(str(h["cls"]), lv, h.get("bonus", {}), false)
+	return {"id": id, "cls": h["cls"], "lv": lv, "exp": 0, "tier": tier_for_level(str(h["cls"]), lv), "path": "",
 		"mhp": s["hp"], "mmp": s["mp"], "atk": s["atk"], "def": s["def"], "mag": s["mag"], "spd": s["spd"],
 		"weapon": h.get("weapon", ""), "armor": h.get("armor", ""), "acc": h.get("acc", "")}
 
@@ -211,7 +218,7 @@ static func unit_from_hero(d: Dictionary) -> Unit:
 	u.lord = h.get("lord", false)
 	u.lv = int(d["lv"])
 	u.exp = int(d["exp"])
-	u.tier = int(d["tier"])
+	u.tier = tier_for_level(u.cls, u.lv)
 	u.path = str(d["path"])
 	u.weapon = str(d.get("weapon", ""))
 	u.armor = str(d.get("armor", ""))
@@ -263,36 +270,57 @@ static func level_up(u: Unit, rng: RandomNumberGenerator) -> Dictionary:
 		gains[k] = int(floor(v)) + (1 if rng.randf() < fmod(v, 1.0) else 0)
 	var nt := tier_for_level(u.cls, u.lv)
 	var promoted := nt > u.tier
-	var c := cls_of(u)
-	var choose: bool = promoted and c.has("alt") and nt == int(c["alt"]["at"]) and u.path == ""
 	if promoted:
 		u.tier = nt
-		if not choose:
-			if u.path == "":
-				u.path = "a"
-			var a = alt_of(u)
-			var p: Dictionary = a["promo"] if a != null else c.get("promo", {})
-			for k in STATS:
-				gains[k] += int(p.get(k, 0))
 	_add(u, gains)
 	var fresh := []
 	for s in skills_of(u):
 		if not before.has(s):
 			fresh.append(s)
-	return {"gains": gains, "promoted": promoted, "choose": choose, "from_title": from_title, "new_skills": fresh}
+	return {"gains": gains, "promoted": promoted, "choose": promoted and pending(u), "from_title": from_title, "new_skills": fresh}
 
-static func choose_path(u: Unit, path: String, result: Dictionary) -> void:
+## A promotion is due and its branch has not been chosen.
+static func pending(u: Unit) -> bool:
+	return u.hero and DB.paths.has(u.cls) and u.path.length() < u.tier
+
+static func no_gains() -> Dictionary:
+	return {"gains": {"hp": 0, "mp": 0, "atk": 0, "def": 0, "mag": 0, "spd": 0}, "promoted": true, "choose": true, "from_title": "", "new_skills": []}
+
+## Take branch "a" or "b" of the next promotion; adds its bonus and skills to `result`.
+static func choose_path(u: Unit, branch: String, result: Dictionary) -> void:
 	var before := skills_of(u)
-	u.path = path
-	var a = alt_of(u)
-	var p: Dictionary = a["promo"] if a != null else cls_of(u).get("promo", {})
+	if result["from_title"] == "":
+		result["from_title"] = title_at(u, u.path)
+	u.path += branch
+	var p: Dictionary = DB.paths[u.cls][u.path]["promo"]
 	var extra := {}
 	for k in STATS:
 		extra[k] = int(p.get(k, 0))
 		result["gains"][k] += extra[k]
 	_add(u, extra)
+	result["new_skills"] = result["new_skills"].filter(func(s: String) -> bool: return skills_of(u).has(s))
 	for s in skills_of(u):
 		if not before.has(s) and not result["new_skills"].has(s):
 			result["new_skills"].append(s)
-	if u.weapon != "" and not can_equip(u, u.weapon):
-		u.weapon = ""
+	# A first choice can still have the old branch's skills in `before`: list the branch's own.
+	for s in DB.paths[u.cls][u.path]["skills"]:
+		if u.lv >= int(s[0]) and not result["new_skills"].has(s[1]):
+			result["new_skills"].append(s[1])
+
+static func title_at(u: Unit, path: String) -> String:
+	return str(cls_of(u)["tiers"][0]["name"]) if path == "" else str(DB.paths[u.cls][path]["name"])
+
+## What a promotion changes besides numbers and skills, in words.
+static func traits(n: Dictionary) -> String:
+	var out := []
+	if n.has("range"):
+		out.append("射程 %d–%d" % [int(n["range"][0]), int(n["range"][1])])
+	if n.has("mov"):
+		out.append("移动 %d" % int(n["mov"]))
+	if n.has("crit"):
+		out.append("暴击 +%d%%" % int(n["crit"]))
+	if n.has("avoid"):
+		out.append("闪避 +%d%%" % int(n["avoid"]))
+	if n.has("regen"):
+		out.append("每回合回复 %d%% 生命" % int(n["regen"]))
+	return "　".join(out)

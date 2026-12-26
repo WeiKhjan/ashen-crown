@@ -15,6 +15,7 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=")
 		if kv.size() == 2:
 			args[kv[0]] = kv[1]
+	Device.apply(get_window())
 	for st in str(args["stage"]).split(","):
 		await _one(int(st) - 1)
 	get_tree().quit()
@@ -58,6 +59,37 @@ func _one(n: int) -> void:
 			b._point(heroes[0].cell() + Vector2i(2, 0))
 			await get_tree().create_timer(0.5).timeout
 			await _snap(tag)
+		"menu":
+			# Every stage of giving an order, as the player sees it.
+			var u: Unit = heroes[-1]
+			b._click(u.cell())
+			await get_tree().create_timer(0.4).timeout
+			await _snap(tag + "_move")
+			b._click(u.cell())
+			await get_tree().create_timer(0.4).timeout
+			await _snap(tag + "_menu")
+			b._on_action("skill")
+			await get_tree().create_timer(0.4).timeout
+			await _snap(tag + "_list")
+			b._on_picked("")
+			b._on_action("wait")
+			while b.state != "idle":
+				await get_tree().process_frame
+			var a: Unit = heroes[0]
+			foes[0].x = a.x + 1
+			foes[0].y = a.y
+			for o in b.f.alive():
+				if o != foes[0] and o.cell() == foes[0].cell():
+					o.x = -9
+			(foes[0].actor as Actor).position = b.board.stand_pos(foes[0].cell())
+			b._click(a.cell())
+			b._click(a.cell())
+			await get_tree().create_timer(0.4).timeout
+			b._on_action("attack")
+			b._click(foes[0].cell())
+			await get_tree().create_timer(0.4).timeout
+			await _snap(tag + "_forecast")
+			b.hud.confirmed.emit(false)
 		"attack", "skill":
 			var a: Unit = heroes[0]
 			var d: Unit = foes[0]
