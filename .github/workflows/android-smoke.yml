@@ -42,11 +42,15 @@ jobs:
       - name: Start it
         run: |
           SM=$ANDROID_HOME/cmdline-tools/latest/bin
+          # avdmanager and the emulator look in different places on this image unless told.
+          export ANDROID_AVD_HOME=$HOME/.android/avd ANDROID_SDK_ROOT=$ANDROID_HOME
+          mkdir -p $ANDROID_AVD_HOME out
           yes | $SM/sdkmanager --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
           echo no | $SM/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
           $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emu.log 2>&1 &
           adb=$ANDROID_HOME/platform-tools/adb
-          timeout 300 $adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          $ANDROID_HOME/emulator/emulator -accel-check || true
+          timeout 420 $adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 emu.log; cp emu.log out/; exit 1; }
           $adb install build/emu.apk
           $adb logcat -c
           mkdir -p out
