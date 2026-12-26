@@ -67,5 +67,5 @@
     ["雷恩", "先去隘口。伊索尔德爵士手里，有北境最后一支没向公爵宣誓的兵。", "rayne"]
   ],
   "reward": {"gold": 900, "items": ["potion", "antidote"]},
-  "shop": ["herb", "potion", "ether", "antidote", "steelSword", "steelLance", "battleAxe", "longBow", "crystalStaff", "mace", "morningStar", "dirk", "stiletto", "leatherArmor", "chainMail", "robe", "furCloak", "powerBand", "swiftRing", "watchHelm", "trailBoots", "emberHood", "windBoots", "royalHelm", "steelBoots"]
+  "shop": ["herb", "potion", "ether", "antidote", "steelSword", "steelLance", "battleAxe", "longBow", "crystalStaff", "mace", "morningStar", "dirk", "stiletto", "leatherArmor", "chainMail", "robe", "furCloak", "powerBand", "swiftRing", "watchHelm", "trailBoots", "emberHood", "windBoots", "royalHelm", "steelBoots", "windSabre", "sentinelPike", "breakerAxe", "falconBow", "moonStaff", "sunMace", "ravenKnife", "rangerMantle", "wolfCoat", "nightCoat", "tideRobe", "falconCap", "wolfCap", "starHat", "windCirclet"]
 }

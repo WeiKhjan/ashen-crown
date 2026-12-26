@@ -13,18 +13,23 @@ European medieval world, and every fight played out right on the map — no sepa
 - **A theme for every chapter**: each battle has its own music, from the misty forest to the throne room.
 - **Characters built in code**: one rigged body dressed in layered cloth, mail, plate and fur
   per class, rank and side, so a promotion changes how a hero looks.
-- **Equipment** changes a hero’s appearance in camp and on the field. Drag the camp model to inspect
-  the weapon, helmet, body armour or robe, and boots. The inventory has 44 illustrated items.
+- **Equipment** changes a hero’s appearance in camp and on the field. The 61 illustrated items include
+  30 weapons, 11 body pieces including robes, eight helmets and three pairs of boots.
+- **Camp fitting room** lets you try on gear before spending silver. Compare stats, rotate the model
+  and hold to see your original outfit. Choose between mobility, survivability and accuracy.
 - **Level gains** appear beside the hero with previous and new stats, promotion details and unlocked skills.
 
 ## Screens
+
+![Obsidian armour, tide robes, ranger mantle and wolf coat in the camp fitting room](docs/ui_outfits.jpg)
 
 | | |
 |---|---|
 | ![Title](docs/ui_title.jpg) | ![Movement and terrain preview](docs/s1_move_route.jpg) |
 | ![Weapon and skill reach](docs/s1_ranges.jpg) | ![Equipment and outfits](docs/ui_camp.jpg) |
+| ![Try-on and stat changes](docs/ui_preview.jpg) | ![Level gains and learned skill](docs/ui_level.jpg) |
 | ![Commands](docs/s1_move_menu.jpg) | ![Combat on the map](docs/s1_attack_2.jpg) |
-| ![Thunder strike](docs/s4_thunder.jpg) | ![Level gains and learned skill](docs/ui_level.jpg) |
+| ![Thunder strike](docs/s4_thunder.jpg) | ![Ranger outfit](docs/ui_ranger.jpg) |
 | ![Promotion previews](docs/ui_path.jpg) | ![Promotion tree](docs/ui_tree.jpg) |
 
 ## Play
@@ -41,6 +46,9 @@ To work on the game, open the folder in **Godot 4.6** and press Play.
 | Menu | attack, skill, item, wait |
 | Click an enemy | preview its movement in purple and its attack and skill reach |
 | Drag a hero in camp | rotate the model to inspect the outfit |
+| 商人 → 可用 | filter the merchant’s stock for the selected hero |
+| 试穿 → 按住看原装 | try on gear, then hold to see the original outfit from the same angle |
+| 只购买 / 购买并装备 | put an item in the bag or fit it immediately and keep the replaced item |
 | Drag | pan the camera |
 | Wheel / pinch | zoom |
 | Q / E | turn the camera |
@@ -88,7 +96,7 @@ bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=move --out=/tm
 bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=ranges --out=/tmp
 bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=1 --do=level --out=/tmp
 bash tools/shot.sh res://tests/battle_shot.tscn -- --stage=4 --do=skill --spell=thunder --out=/tmp
-bash tools/shot.sh res://tests/ui_shot.tscn --rendering-method mobile -- --phone --what=path,tree,kit,level --out=/tmp
+bash tools/shot.sh res://tests/ui_shot.tscn --rendering-method mobile -- --phone --what=path,tree,kit,level,knight,mage,ranger,preview --out=/tmp
 ```
 
 ## Making your own campaign

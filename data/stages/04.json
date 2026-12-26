@@ -74,6 +74,6 @@
     ["菲恩", "这算……惩罚吗？", "finn"],
     ["院长玛尔塔", "算出差。活着回来，我再罚你。", "abbess"]
   ],
-  "reward": {"gold": 700, "items": ["ether", "potion"]},
-  "shop": ["herb", "potion", "ether", "antidote", "ironSword", "steelSword", "ironLance", "steelLance", "handAxe", "battleAxe", "longBow", "oakStaff", "mace", "leatherArmor", "chainMail", "robe", "furCloak", "watchHelm", "trailBoots", "emberHood", "windBoots"]
+  "reward": {"gold": 700, "items": ["ether", "potion", "wolfCoat"]},
+  "shop": ["herb", "potion", "ether", "antidote", "ironSword", "steelSword", "ironLance", "steelLance", "handAxe", "battleAxe", "longBow", "oakStaff", "mace", "leatherArmor", "chainMail", "robe", "furCloak", "watchHelm", "trailBoots", "emberHood", "windBoots", "windSabre", "sentinelPike", "breakerAxe", "falconBow", "moonStaff", "sunMace", "rangerMantle", "wolfCoat", "falconCap", "wolfCap", "starHat", "windCirclet"]
 }

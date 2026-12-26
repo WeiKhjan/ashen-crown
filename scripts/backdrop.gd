@@ -58,7 +58,7 @@ func fill_light(at: Vector3, energy: float, reach := 6.0) -> void:
 func add_figure(look: Dictionary, at: Vector2, yaw := 0.0, clip := "Idle") -> Node3D:
 	var fig := Chibi.create(look)
 	fig.scale *= 1.2
-	fig.position = Vector3(at.x, board.height(at.x, at.y), at.y)
+	fig.position = Vector3(at.x, board.height(at.x, at.y) if board else 0.0, at.y)
 	fig.rotation.y = yaw
 	add_child(fig)
 	var shade := MeshInstance3D.new()
@@ -86,7 +86,7 @@ func clear_figures() -> void:
 	figures = []
 
 func _place() -> void:
-	if radius != _framed_radius and board.env.fog_mode == Environment.FOG_MODE_DEPTH:
+	if board and radius != _framed_radius and board.env.fog_mode == Environment.FOG_MODE_DEPTH:
 		_framed_radius = radius
 		board.env.fog_depth_begin = radius + 0.4
 		board.env.fog_depth_end = radius + 16.0

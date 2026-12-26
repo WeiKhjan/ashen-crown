@@ -62,5 +62,5 @@
     ["艾莉诺", "我知道。正因为如此，得由我去见他。", "elinor"]
   ],
   "reward": {"gold": 1500, "items": ["dawnBlade", "elixir"]},
-  "shop": ["potion", "elixir", "ether", "antidote", "knightSword", "silverLance", "greatAxe", "yewBow", "sageStaff", "mace", "morningStar", "judgeMace", "shadowFang", "chainMail", "plateArmor", "blessedRobe", "furCloak", "powerBand", "swiftRing", "wardCharm", "watchHelm", "trailBoots", "emberHood", "windBoots", "royalHelm", "steelBoots"]
+  "shop": ["potion", "elixir", "ether", "antidote", "knightSword", "silverLance", "greatAxe", "yewBow", "sageStaff", "mace", "morningStar", "judgeMace", "shadowFang", "chainMail", "plateArmor", "blessedRobe", "furCloak", "powerBand", "swiftRing", "wardCharm", "watchHelm", "trailBoots", "emberHood", "windBoots", "royalHelm", "steelBoots", "windSabre", "sentinelPike", "breakerAxe", "falconBow", "moonStaff", "sunMace", "ravenKnife", "rangerMantle", "wolfCoat", "nightCoat", "tideRobe", "obsidianPlate", "falconCap", "wolfCap", "starHat", "obsidianHelm", "windCirclet"]
 }

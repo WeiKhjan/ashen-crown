@@ -2,7 +2,7 @@ class_name Rules
 ## Numbers and rules that do not need the map: stats, classes, levels.
 
 const STATS := ["hp", "mp", "atk", "def", "mag", "spd"]
-const STAT_NAME := {"hp": "生命", "mp": "魔力", "atk": "攻击", "def": "防御", "mag": "法力", "spd": "敏捷", "mov": "移动"}
+const STAT_NAME := {"hp": "生命", "mp": "魔力", "atk": "攻击", "def": "防御", "mag": "法力", "spd": "敏捷", "mov": "移动", "hit": "命中", "avoid": "闪避", "crit": "暴击"}
 const STATUS_NAME := {"stun": "晕眩", "slow": "迟缓", "poison": "中毒", "sleep": "沉睡", "blind": "目盲"}
 const TYPE_NAME := {"sword": "剑", "lance": "枪", "axe": "斧", "bow": "弓", "mage": "法", "cleric": "圣", "dagger": "匕", "ash": "烬"}
 ## ADV[attacker type][defender type] = damage multiplier.
@@ -84,7 +84,7 @@ static func spd_of(u: Unit) -> int:
 	return maxi(0, u.spd + gear(u, "spd") + buff(u, "spd") - (4 if u.status.has("slow") else 0))
 
 static func mov_of(u: Unit) -> int:
-	var m := int(node(u).get("mov", cls_of(u)["mov"])) + buff(u, "mov")
+	var m := int(node(u).get("mov", cls_of(u)["mov"])) + gear(u, "mov") + buff(u, "mov")
 	if u.status.has("slow"):
 		m -= 2
 	return maxi(1, m)
@@ -116,6 +116,8 @@ static func weapon_kind(u: Unit) -> String:
 
 static func can_equip(u: Unit, item: String) -> bool:
 	var it: Dictionary = DB.items.get(item, {})
+	if it.get("caster", false) and not cls_of(u).get("caster", false):
+		return false
 	match it.get("type", ""):
 		"weapon":
 			return it["kind"] in cls_of(u).get("weapons", [])
@@ -145,25 +147,26 @@ static func _grown(cls_id: String, lv: int, bonus: Dictionary, promos := true) -
 			out[k] += int(p.get(k, 0))
 	return out
 
-## The best weapon of a kind a fighter of this level would carry.
+## Keep optional specialist gear out of the level-based enemy progression.
 static func stock_weapon(cls_id: String, lv: int) -> String:
 	var kinds: Array = DB.classes[cls_id].get("weapons", [])
 	if kinds.is_empty():
 		return ""
 	var best := ""
+	var fallback := ""
 	var budget := 150 + lv * 110
 	for id in DB.items:
 		var it: Dictionary = DB.items[id]
-		if it.get("type") == "weapon" and it.get("kind") == kinds[0] and int(it.get("price", 0)) > 0 and int(it["price"]) <= budget:
-			if best == "" or int(it["price"]) > int(DB.items[best]["price"]):
-				best = id
-	if best == "":
-		for id in DB.items:
-			var it: Dictionary = DB.items[id]
-			if it.get("type") == "weapon" and it.get("kind") == kinds[0] and int(it.get("price", 0)) > 0:
-				if best == "" or int(it["price"]) < int(DB.items[best]["price"]):
-					best = id
-	return best
+		if it.type != "weapon" or it.kind != kinds[0] or it.get("variant", false):
+			continue
+		var price := int(it.get("price", 0))
+		if price <= 0:
+			continue
+		if fallback == "" or price < int(DB.items[fallback].price):
+			fallback = id
+		if price <= budget and (best == "" or price > int(DB.items[best].price)):
+			best = id
+	return best if best != "" else fallback
 
 static func make_foe(spec: Dictionary, team: String, hard := 1.0) -> Unit:
 	var u := Unit.new()
@@ -227,7 +230,7 @@ static func unit_from_hero(d: Dictionary) -> Unit:
 	u.helmet = str(d.get("helmet", ""))
 	u.boots = str(d.get("boots", ""))
 	u.mhp = int(d["mhp"]) + gear(u, "hp")
-	u.mmp = int(d["mmp"])
+	u.mmp = int(d["mmp"]) + gear(u, "mp")
 	u.atk = int(d["atk"])
 	u.def = int(d["def"])
 	u.mag = int(d["mag"])
@@ -240,7 +243,7 @@ static func unit_from_hero(d: Dictionary) -> Unit:
 
 static func hero_record(u: Unit) -> Dictionary:
 	return {"id": u.id, "cls": u.cls, "lv": u.lv, "exp": u.exp, "tier": u.tier, "path": u.path,
-		"mhp": u.mhp - gear(u, "hp"), "mmp": u.mmp, "atk": u.atk, "def": u.def, "mag": u.mag, "spd": u.spd,
+		"mhp": u.mhp - gear(u, "hp"), "mmp": u.mmp - gear(u, "mp"), "atk": u.atk, "def": u.def, "mag": u.mag, "spd": u.spd,
 		"weapon": u.weapon, "armor": u.armor, "acc": u.acc, "helmet": u.helmet, "boots": u.boots}
 
 # ---------------------------------------------------------------- experience

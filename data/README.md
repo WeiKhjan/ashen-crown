@@ -22,6 +22,15 @@ for older saves. For visible gear, `colors` contains two hex swatches for the pr
 trim. Weapon `rank` controls dimensions and ornament, and `style` selects the helmet or boot material.
 The class and promotion still supply the base outfit. Use `scripts/looks.gd` for item-specific details.
 
+- Use `variant: true` for specialist weapons. Their item ID selects a custom weapon shape in
+  `Chibi.weapon`. They stay out of automatic enemy loadouts. Set `caster: true` for caster-only gear.
+- Equipment can change `hp` and `mp` limits, `atk`, `def`, `spd`, `mag` and `mov`. The hero record stores
+  base stats, so a load or level-up never adds gear bonuses twice.
+- `hit`, `avoid` and `crit` are additive percentage points for physical attacks. The fitting room compares
+  these equipment bonuses. The actual battle forecast also accounts for speed, terrain and the target.
+- An optional `tip` explains a tradeoff in the fitting room. Add new items to the appropriate chapter
+  shops or rewards. Loading an older save adds missing stock from the last completed chapter.
+
 ## Stage file
 
 ```json

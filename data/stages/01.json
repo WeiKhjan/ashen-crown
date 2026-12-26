@@ -52,5 +52,5 @@
     ["雷恩", "村子待不下去了，他们还会再来。算我一个——总得有人把你们送到北边去。", "rayne"]
   ],
   "reward": {"gold": 300, "items": ["herb", "herb"]},
-  "shop": ["herb", "potion", "antidote", "ironSword", "ironLance", "shortBow", "oakStaff", "paddedCoat", "leatherArmor", "watchHelm", "trailBoots"]
+  "shop": ["herb", "potion", "antidote", "ironSword", "ironLance", "shortBow", "oakStaff", "paddedCoat", "leatherArmor", "watchHelm", "trailBoots", "wolfCap"]
 }

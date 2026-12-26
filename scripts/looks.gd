@@ -440,10 +440,14 @@ static func for_unit(u: Unit, preview := "", armed := true) -> Dictionary:
 			"helmet":
 				look.helm = item.style
 				look.helm_color = dye
-				look.trim = trim
+				look.helm_trim = trim
 				look.erase("plume")
 				if id == "royalHelm":
 					look.plume = Color("da4146")
+				elif id == "falconCap":
+					look.plume = trim
+				elif id == "windCirclet":
+					look.gem = trim
 			"boots":
 				look.feet = [dye, item.style]
 				look.boot_trim = trim
@@ -467,6 +471,8 @@ static func weapon_finish(id: String) -> Dictionary:
 	var blade := Color(item.colors[0])
 	var trim := Color(item.colors[1])
 	var finish := {"blade": blade, "hilt": trim, "weapon_rank": int(item.rank), "wood": id == "trainingSword"}
+	if item.get("variant", false):
+		finish.weapon_shape = id
 	if item.kind == "staff":
 		finish.glow = blade
 	return finish
@@ -498,7 +504,51 @@ static func _body_gear(look: Dictionary, id: String, dye: Color, trim: Color) ->
 			look.knees = dye
 			look.trim = trim
 			look.gorget = [dye, "plate"]
-		"robe", "blessedRobe":
+		"rangerMantle", "wolfCoat", "nightCoat", "obsidianPlate":
+			for key in ["fur", "pauldron_side", "tabard", "cowl", "gorget", "pauldrons", "strap"]:
+				look.erase(key)
+			look.trim = trim
+			look.hem = trim
+			look.belt = DARK_HIDE
+			look.arms = [dye.darkened(0.22), "quilt"]
+			look.skirt = [dye, "cloth", 0.42]
+			look.cape = dye
+			match id:
+				"rangerMantle":
+					look.torso = [HIDE, "leather"]
+					look.cape_len = 0.9
+					look.cowl = [dye, "wool"]
+					look.clasp = trim
+					look.strap = TAN
+					look.pauldrons = [dye, "scale"]
+					look.pouch = TAN
+				"wolfCoat":
+					look.torso = [dye, "quilt"]
+					look.fur = trim
+					look.fur_size = 1.3
+					look.cape_len = 0.48
+					look.bracers = [DARK_HIDE, "leather"]
+				"nightCoat":
+					look.torso = [dye, "scale"]
+					look.strap = trim
+					look.cape_len = 0.38
+					look.pauldrons = [dye, "scale"]
+					look.pauldron_side = "l"
+					look.underskirt = [dye.lightened(0.12), "cloth", 0.62]
+					look.bracers = [dye, "plate"]
+				"obsidianPlate":
+					look.torso = [dye, "plate"]
+					look.gorget = [trim, "gold"]
+					look.pauldrons = dye
+					look.bracers = [dye, "plate"]
+					look.knees = dye
+					look.erase("skirt")
+					look.underskirt = [dye, "mail", 0.5]
+					look.cape = Color("9d2231")
+					look.cape_len = 0.96
+					look.tabard = [look.cape, "cloth", 0.64]
+					look.piping = trim
+		"robe", "blessedRobe", "tideRobe":
 			for key in ["tabard", "underskirt", "strap", "pauldrons"]:
 				look.erase(key)
 			look.torso = [dye, "cloth"]
@@ -510,3 +560,10 @@ static func _body_gear(look: Dictionary, id: String, dye: Color, trim: Color) ->
 			if id == "blessedRobe":
 				look.tabard = [Color("36738b"), "cloth", 0.74]
 				look.gorget = [trim, "gold"]
+			elif id == "tideRobe":
+				look.tabard = [Color("272853"), "cloth", 0.8]
+				look.piping = trim
+				look.gorget = [trim, "plate"]
+				look.cape = Color("253458")
+				look.cape_len = 0.78
+				look.trim = trim

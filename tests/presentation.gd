@@ -56,7 +56,7 @@ func _gear() -> void:
 		model.free()
 
 func _camp_button(camp: Camp, caption: String, index := 0) -> void:
-	for button in camp._right.find_children("*", "Button", true, false):
+	for button in camp.root.find_children("*", "Button", true, false):
 		if button.text == caption:
 			if index == 0:
 				button.pressed.emit()
@@ -91,6 +91,113 @@ func _outfit() -> void:
 	await _camp_button(camp, "更换", Camp.SLOT.keys().find("boots"))
 	await _camp_button(camp, "卸下")
 	check(camp._unit("rayne").mhp == hp and Save.bag.get("trailBoots") == 1, "Boots lost or bonus persisted after unequip")
+	camp.queue_free()
+	await get_tree().process_frame
+	Save.new_game()
+
+func _gear_rules() -> void:
+	var record := Rules.new_hero("finn")
+	var base := Rules.unit_from_hero(record)
+	record.merge({"weapon": "moonStaff", "armor": "tideRobe", "helmet": "starHat"}, true)
+	var mage := Rules.unit_from_hero(record)
+	check(mage.mmp == base.mmp + 19 and mage.mp == mage.mmp, "MP equipment not applied")
+	check(Rules.unit_from_hero(Rules.hero_record(mage)).mmp == mage.mmp, "MP doubled after battle")
+	var attacker := Rules.unit_from_hero(Rules.new_hero("sera"))
+	var defender := Rules.unit_from_hero(Rules.new_hero("rayne"))
+	check(not Rules.can_equip(attacker, "starHat") and Rules.can_equip(mage, "starHat"), "Caster gear restrictions")
+	var field := Field.new()
+	field.setup(["GG"])
+	defender.x = 1
+	attacker.spd = defender.spd
+	attacker.weapon = "falconBow"
+	defender.armor = "rangerMantle"
+	var forecast := field.phys_calc(attacker, defender, attacker.cell())
+	check(forecast.hit == 95 and forecast.crit == 13, "Bow or mantle forecast incorrect")
+	defender.helmet = "windCirclet"
+	check(field.phys_calc(attacker, defender, attacker.cell()).hit == 89, "Speed and avoidance must stack")
+	check(field.phys_calc(attacker, defender, attacker.cell(), {"sure": true}).hit == 100, "Guaranteed strike missed")
+	var moves := Rules.mov_of(attacker)
+	attacker.armor = "nightCoat"
+	check(Rules.mov_of(attacker) == moves + 1, "Scout movement bonus missing")
+	attacker.status.slow = 1
+	check(Rules.mov_of(attacker) == moves - 1, "Slow should stack with scout gear")
+	var stock := {}
+	for stage in DB.stages:
+		for id in stage.shop:
+			stock[id] = true
+		for id in stage.reward.items:
+			stock[id] = true
+	for hero in DB.heroes:
+		var u := Rules.unit_from_hero(Rules.new_hero(hero))
+		stock[u.weapon] = true
+	for hero in DB.heroes:
+		var u := Rules.unit_from_hero(Rules.new_hero(hero))
+		for lv in range(1, 21):
+			var weapon := Rules.stock_weapon(u.cls, lv)
+			check(not DB.items[weapon].get("variant", false), "Variant in enemy progression")
+		var choices := {"helmet": 0, "armor": 0, "weapon": 0}
+		for id in stock:
+			var slot: String = DB.items[id].type
+			if slot in choices and Rules.can_equip(u, id):
+				choices[slot] += 1
+		check(choices.helmet >= 5 and choices.armor >= 5 and choices.weapon >= 4, "Too few outfits for " + hero)
+
+func _fitting_room() -> void:
+	Save.new_game()
+	Save.add_hero("sera")
+	Save.shop = ["windSabre", "falconBow", "herb"]
+	Save.party.rayne.weapon = "steelSword"
+	var camp := Camp.new()
+	add_child(camp)
+	await get_tree().process_frame
+	await _camp_button(camp, "商人")
+	await _camp_button(camp, "可用")
+	check(camp._right.get_child_count() == 1, "Merchant filter includes unusable gear")
+	await _camp_button(camp, "试穿")
+	check(camp._candidate().weapon == "windSabre" and Save.party.rayne.weapon == "steelSword", "Preview mutated hero")
+	var candidate_key := camp._shown
+	var buttons := camp._right.find_children("*", "Button", true, false)
+	for button in buttons:
+		if button.text == "按住看原装":
+			button.button_down.emit()
+			check(camp._shown != candidate_key, "Original outfit missing while held")
+			button.button_up.emit()
+			check(camp._shown == candidate_key, "Did not restore preview on release")
+		if button.text in ["只购买", "购买并装备"]:
+			check(button.disabled, "Unaffordable preview allowed checkout")
+	camp._equip("windSabre")
+	check(Save.gold == 200 and Save.party.rayne.weapon == "steelSword", "Insufficient silver bypassed")
+	await _camp_button(camp, "返回")
+	check(camp._candidate().weapon == "steelSword" and not Save.bag.has("windSabre"), "Cancel lost equipped item")
+	Save.gold = 900
+	await _camp_button(camp, "试穿")
+	for button in camp._right.find_children("*", "Button", true, false):
+		check(camp.root.get_global_rect().encloses(button.get_global_rect()), "Checkout outside safe area")
+	await _camp_button(camp, "购买并装备")
+	check(Save.party.rayne.weapon == "windSabre" and Save.gold == 220, "Preview checkout failed")
+	check(Save.bag.get("steelSword") == 1 and not Save.bag.has("windSabre"), "Checkout lost or duplicated a weapon")
+	await _camp_button(camp, "行囊")
+	await _camp_button(camp, "试穿")
+	await _camp_button(camp, "装备")
+	check(Save.party.rayne.weapon == "steelSword" and Save.gold == 220 and Save.bag.get("windSabre") == 1, "Bag swap failed")
+	await _camp_button(camp, "试穿")
+	camp._left.get_child(1).pressed.emit()
+	await get_tree().process_frame
+	check(camp._who == "sera" and camp._preview == "" and camp._candidate().weapon == "shortBow", "Preview leaked to another hero")
+	Save.shop = DB.stages[6].shop
+	Save.gold = 2000
+	await _camp_button(camp, "商人")
+	await _camp_button(camp, "全部")
+	camp._scroll.scroll_vertical = 350
+	var y := camp._scroll.scroll_vertical
+	await _camp_button(camp, "试穿")
+	await _camp_button(camp, "返回")
+	check(y > 0 and camp._scroll.scroll_vertical == y, "Lost merchant scroll position")
+	await _camp_button(camp, "头盔")
+	check(camp._right.get_child_count() == 8, "Helmet filter lost stock")
+	await _camp_button(camp, "试穿")
+	await _camp_button(camp, "只购买")
+	check(camp._unit("sera").helmet == "" and Save.bag.get("watchHelm") == 1, "Buy only equipped item")
 	camp.queue_free()
 	await get_tree().process_frame
 	Save.new_game()
@@ -134,7 +241,9 @@ func _ready() -> void:
 	Save.new_game()
 	Sfx.mute = true
 	_gear()
+	_gear_rules()
 	await _outfit()
+	await _fitting_room()
 	_ranges()
 	var board := Board.new()
 	add_child(board)

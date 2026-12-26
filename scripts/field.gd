@@ -229,10 +229,13 @@ func phys_calc(a: Unit, d: Unit, from: Vector2i, sk: Dictionary = {}) -> Diction
 			holy = 1.3
 	dmg = maxf(1.0, round(dmg * adv * pos["m"] * holy))
 	var sure: bool = sk.get("sure", false)
-	var hit := 100 if sure else clampi(88 + (Rules.spd_of(a) - Rules.spd_of(d)) * 2 - int(t["avoid"]) - int(Rules.node(d).get("avoid", 0)) - (35 if a.status.has("blind") else 0), 30, 100)
+	var speed_gap := Rules.spd_of(a) - Rules.spd_of(d)
+	var accuracy := 88 + speed_gap * 2 + Rules.gear(a, "hit") - (35 if a.status.has("blind") else 0)
+	var dodge := int(t["avoid"]) + int(Rules.node(d).get("avoid", 0)) + Rules.gear(d, "avoid")
+	var hit := 100 if sure else clampi(accuracy - dodge, 30, 100)
 	if d.status.has("sleep") or d.status.has("stun"):
 		hit = 100
-	var crit := clampi(3 + maxi(0, Rules.spd_of(a) - Rules.spd_of(d)) + (5 if Rules.type_of(a) == "bow" else 0) + (5 if a.boss else 0) + int(sk.get("crit", 0)) + int(Rules.node(a).get("crit", 0)), 0, 70)
+	var crit := clampi(3 + maxi(0, speed_gap) + Rules.gear(a, "crit") + (5 if Rules.type_of(a) == "bow" else 0) + (5 if a.boss else 0) + int(sk.get("crit", 0)) + int(Rules.node(a).get("crit", 0)), 0, 70)
 	return {"dmg": int(dmg), "hit": hit, "crit": crit, "adv": adv * holy, "tag": pos["tag"]}
 
 func mag_calc(a: Unit, d: Unit, sk: Dictionary) -> Dictionary:

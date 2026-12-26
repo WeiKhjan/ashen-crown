@@ -85,7 +85,7 @@ static func create(look: Dictionary = {}) -> Node3D:
 	_dress(body, base, look)
 	_complexion(root, body, base, look)
 	if look.get("hair_style", "") in ["long", "buns"] and female and not look.get("helm", "") in LIDS:
-		_wear_model(skel, base, "Hair_Long" if look["hair_style"] == "long" else "Hair_Buns", look.get("hair", HAIR))
+		_wear_model(skel, base, "Hair_Long" if look["hair_style"] == "long" else "Hair_Buns", look.get("hair", HAIR), look.get("helm", "") == "wizard")
 	if look.get("beard", false) and look.get("helm", "") != "great":
 		_wear_model(skel, base, "Hair_Beard", look.get("hair", HAIR))
 	if look.has("weapon"):
@@ -192,6 +192,12 @@ static func mat(c: Color, kind := "cloth") -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	match kind:
+		"blade":
+			m.metallic = 0.60
+			m.roughness = 0.32
+			m.emission_enabled = true
+			m.emission = c
+			m.emission_energy_multiplier = 0.13
 		"plate":
 			m.metallic = 0.85
 			m.roughness = 0.36
@@ -759,7 +765,7 @@ static func _dye(c: Color, kind: String) -> Color:
 
 static func _dress(body: MeshInstance3D, base: Dictionary, look: Dictionary) -> void:
 	var parts := look.duplicate()
-	for k in ["weapon", "blade", "glow", "size", "skin", "eye_glow", "weapon_rank", "hilt", "wood"]:
+	for k in ["weapon", "blade", "glow", "size", "skin", "eye_glow", "weapon_rank", "weapon_shape", "hilt", "wood"]:
 		parts.erase(k)
 	var key := str(parts)
 	if not _meshes.has(key):
@@ -916,7 +922,7 @@ static func _wrap(base: Dictionary, rows: Array, a0 := -PI, a1 := PI, seg := 28,
 static func _hem_y(length: float) -> float:
 	return lerpf(0.84, 0.1, length)
 
-static func _skirt(kit: Kit, base: Dictionary, spec: Array, lift: float, hem: Variant, a0 := -PI, a1 := PI, seg := 30) -> void:
+static func _skirt(kit: Kit, base: Dictionary, spec: Array, lift: float, hem: Variant, a0 := -PI, a1 := PI, seg := 30, piping: Variant = null) -> void:
 	var hip: float = base["hip"].y
 	var length: float = spec[2] if spec.size() > 2 else 0.4
 	var y1 := _hem_y(length)
@@ -936,6 +942,13 @@ static func _skirt(kit: Kit, base: Dictionary, spec: Array, lift: float, hem: Va
 		var last: Array = rows[rows.size() - 1]
 		var band := _wrap(base, [[y1 + 0.075, last[1] - 0.004 - 0.012], [y1 + 0.07, last[1] - 0.004], [y1 - 0.004, last[1] + 0.008]], a0, a1, seg, drape)
 		kit.sheet(band, _dye(hem, "cloth"), _w_skirt(base), closed)
+	if piping is Color:
+		# Bind the two open edges to the same folds and bone weights as the tabard.
+		var border := rows.duplicate(true)
+		for row in border:
+			row[1] += 0.006
+		for start in [a0, a1 - 0.09]:
+			kit.sheet(_wrap(base, border, start, start + 0.09, 2, drape), _dye(piping, "gold"), _w_skirt(base))
 
 static func _layers(kit: Kit, base: Dictionary, look: Dictionary) -> void:
 	var trim: Variant = look.get("hem")
@@ -953,7 +966,12 @@ static func _layers(kit: Kit, base: Dictionary, look: Dictionary) -> void:
 			for y in [1.47, 1.4, 1.32, 1.22, 1.12, 1.02]:
 				line.append([y, 0.045])
 			kit.sheet(_wrap(base, line, side - h, side + h, 10), dye, w_trunk)
-			_skirt(kit, base, spec, 0.03, trim, side - h, side + h, 10)
+			if look.has("piping"):
+				var piping := _dye(look.piping, "gold")
+				for sign_x in [-1, 1]:
+					var a: float = side + sign_x * (h - 0.06)
+					kit.sheet(_wrap(base, [[1.46, 0.054], [1.32, 0.057], [1.20, 0.057], [1.02, 0.054]], a - 0.05, a + 0.05, 2), piping, w_trunk)
+			_skirt(kit, base, spec, 0.03, trim, side - h, side + h, 10, look.get("piping"))
 	if look.has("belt"):
 		var c := _dye(look["belt"], "leather")
 		var o := 0.06 if look.has("tabard") else 0.034
@@ -1158,6 +1176,11 @@ static func _mantle(kit: Kit, fur: Kit, base: Dictionary, look: Dictionary) -> v
 		var spec: Array = look["cowl"]
 		var fold := func(a: float, y: float) -> float: return 0.03 * sin(a * 5.0 + y * 40.0)
 		kit.sheet(_ring([[1.585, 0.12 * f, 0.11], [1.60, 0.17 * f, 0.15], [1.57, 0.225 * f, 0.185], [1.52, 0.285 * f, 0.205], [1.44, 0.325 * f, 0.225], [1.37, 0.335 * f, 0.235], [1.365, 0.31 * f, 0.215]], Vector3(0, 0, -0.03), 28, -PI, PI, fold), _dye(spec[0], spec[1]), w, true)
+		if look.has("clasp"):
+			var band := _dye(look.clasp, "gold")
+			kit.sheet(_ring([[1.41, 0.337 * f, 0.236], [1.38, 0.34 * f, 0.242]], Vector3(0, 0, -0.03), 28, -PI, PI, fold), band, w, true)
+			_boss(kit, Vector3(0, 1.44, 0.207), Vector3(0.05, 0.062, 0.018), band, w)
+			_boss(kit, Vector3(0, 1.44, 0.226), Vector3(0.028, 0.04, 0.01), _dye(Color("54cfa0"), "gold"), w)
 	if look.has("fur"):
 		var big: float = look.get("fur_size", 1.0)
 		var rows := [[1.59, 0.11 * f, 0.10], [1.60, 0.17 * f, 0.15], [1.575, 0.24 * f, 0.19], [1.52, 0.30 * f, 0.215], [1.45, 0.335 * f, 0.235], [1.38, 0.335 * f, 0.23]]
@@ -1243,7 +1266,8 @@ static func _headwear(kit: Kit, fur: Kit, base: Dictionary, look: Dictionary) ->
 	var col: Color = look.get("helm_color", Color("868d96"))
 	var steel := _dye(col, "plate")
 	var dark := _dye(col.darkened(0.35), "plate")
-	var gilt := _dye(look["trim"], "gold") if look.has("trim") else dark
+	var trim: Color = look.get("helm_trim", look.get("trim", Color("9a7b3a")))
+	var gilt := _dye(trim, "gold") if look.has("helm_trim") or look.has("trim") else dark
 	var hr: Vector3 = base["hr"]
 	var hc: Vector3 = base["hc"]
 	var aventail := func(face: float) -> void:
@@ -1325,7 +1349,7 @@ static func _headwear(kit: Kit, fur: Kit, base: Dictionary, look: Dictionary) ->
 			var sag := func(a: float, y: float) -> float: return 0.05 * sin(a * 3.0 + y * 30.0)
 			kit.sheet(_hat(base, [[2.5, 0.0, -1.05], [2.35, 0.12, -0.95], [2.0, 0.3, -0.55], [1.5, 0.58, -0.18], [1.0, 0.92, 0.0], [0.5, 1.16, 0.0]], -PI, PI, 26, sag), felt, w, true)
 			kit.sheet(_hat(base, [[0.52, 1.14], [0.44, 1.35], [0.3, 1.85], [0.27, 1.9], [0.26, 1.85], [0.36, 1.1]], -PI, PI, 30, func(a: float, _y: float) -> float: return 0.04 * sin(a * 3.0 + 1.0)), felt, w, true)
-			kit.sheet(_hat(base, [[0.74, 1.08], [0.72, 1.12], [0.52, 1.2], [0.5, 1.15]]), _dye(look.get("trim", Color("9a7b3a")), "gold" if look.has("trim") else "leather"), w, true)
+			kit.sheet(_hat(base, [[0.74, 1.08], [0.72, 1.12], [0.52, 1.2], [0.5, 1.15]]), _dye(trim, "gold" if look.has("helm_trim") or look.has("trim") else "leather"), w, true)
 		"circlet":
 			var g := _hat(base, [[0.52, 1.13], [0.5, 1.17], [0.4, 1.18], [0.38, 1.14]])
 			kit.sheet(g, _dye(col, "gold"), w, true)
@@ -1455,9 +1479,9 @@ static func _hair(fur: Kit, base: Dictionary, look: Dictionary) -> void:
 		for v in range(from, fur.p.size()):
 			fur.uv2[v].x += 10.0
 
-static func _wear_model(skel: Skeleton3D, base: Dictionary, style: String, dye: Color) -> void:
+static func _wear_model(skel: Skeleton3D, base: Dictionary, style: String, dye: Color, tucked := false) -> void:
 	var female: bool = base["female"]
-	var key := style + str(female)
+	var key := style + str(female) + str(tucked)
 	if not _meshes.has(key):
 		var src: Node3D = load(UBC + style + ".gltf").instantiate()
 		var mi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0]
@@ -1473,6 +1497,10 @@ static func _wear_model(skel: Skeleton3D, base: Dictionary, style: String, dye: 
 		for i in p.size():
 			var out_n := (placed.basis * nn[i]).normalized()
 			var q := _head_warp(placed * p[i], base["eye"])
+			if tucked:
+				var center: Vector3 = base.hc
+				var level: float = (q.y - center.y) / base.hr.y
+				q = q.lerp(center, smoothstep(0.12, 0.72, level) * 0.38)
 			if style == "Hair_Beard":
 				q += Vector3(0, -0.004, 0.006) + out_n * 0.004
 			p[i] = inv * q
@@ -1522,7 +1550,8 @@ static func _lathe(rows: Array, seg := 18, flat := false) -> ArrayMesh:
 				var a := TAU * float(k[1]) / seg
 				var row: Array = rows[k[0]]
 				var squash: float = row[2] if row.size() > 2 else 1.0
-				q.append([Vector3(sin(a) * row[1], row[0], cos(a) * row[1] * squash), Vector2(float(k[1]) / seg * 4.0, row[0] * 4.0)])
+				var offset: float = row[3] if row.size() > 3 else 0.0
+				q.append([Vector3(offset + sin(a) * row[1], row[0], cos(a) * row[1] * squash), Vector2(float(k[1]) / seg * 4.0, row[0] * 4.0)])
 			for tri in [[0, 2, 1], [0, 3, 2]]:
 				for k in tri:
 					st.set_uv(q[k][1])
@@ -1537,7 +1566,8 @@ static var _weapons := {}
 ## Weapon meshes point along +Y with the grip at the origin.
 static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 	var rank := int(look.get("weapon_rank", 1))
-	var steel := mat(look.get("blade", Color("cfd6de")), "wood" if look.get("wood", false) else "plate")
+	var shape := str(look.get("weapon_shape", ""))
+	var steel := mat(look.get("blade", Color("cfd6de")), "wood" if look.get("wood", false) else "blade")
 	var wood := mat(look.get("hilt", Color("6b4a2c")), "wood")
 	var gold := mat(look.get("hilt", look.get("trim", Color("8c7544"))), "gold")
 	var n := Node3D.new()
@@ -1577,7 +1607,17 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 				part.call(box.call(Vector3(0.014, l * 0.76, 0.022)), mat(Color("ffb537"), "glow"), Vector3(0, 0.11 + l * 0.39, 0))
 			part.call(rod.call(0.018, 0.17), wood, Vector3(0, 0.0, 0))
 			part.call(box.call(Vector3(w * 4.2, 0.03, 0.035)), gold, Vector3(0, 0.1, 0))
-			part.call(blade.call(l, w), steel, Vector3(0, 0.11, 0), Vector3(0, PI * 0.25, 0))
+			if shape == "windSabre":
+				# Offset successive diamond sections to sweep the tip back.
+				part.call(_lathe([[0, w, 0.22], [l * 0.42, w, 0.22, 0.02], [l * 0.74, w * 1.2, 0.2, 0.01], [l * 0.9, w, 0.18, -0.03], [l, 0, 0.1, -0.14]], 4, true), steel, Vector3(0, 0.11, 0))
+				var edge := mat(Color("ccffff"), "glow")
+				part.call(_lathe([[0, 0.006, 0.5, w], [l * 0.42, 0.008, 0.5, w + 0.02], [l * 0.74, 0.009, 0.5, w * 1.2 + 0.01], [l * 0.9, 0.008, 0.5, w - 0.03], [l, 0, 0.1, -0.14]], 4, true), edge, Vector3(0, 0.11, 0))
+				part.call(_lathe([[-0.1, 0.012, 1, 0], [-0.06, 0.015, 1, 0.072], [0.1, 0.015, 1, 0.1]], 6), gold, Vector3.ZERO)
+			elif shape == "ravenKnife":
+				part.call(_lathe([[0, w, 0.32], [l * 0.37, w * 1.7, 0.2, -0.04], [l * 0.72, w, 0.22, -0.03], [l, 0, 0.1, 0.07]], 4, true), steel, Vector3(0, 0.11, 0))
+				part.call(blade.call(0.15, 0.036), gold, Vector3(-0.06, 0.1, 0), Vector3(0, 0, 0.61))
+			else:
+				part.call(blade.call(l, w), steel, Vector3(0, 0.11, 0), Vector3(0, PI * 0.25, 0))
 			var pm := SphereMesh.new()
 			pm.radius = 0.03
 			pm.height = 0.06
@@ -1585,6 +1625,9 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 		"axe":
 			part.call(rod.call(0.02, 0.85), wood, Vector3(0, 0.26, 0))
 			part.call(_axe_head(), steel, Vector3(0, 0.6, 0)).scale *= 0.8 + 0.16 * rank
+			if shape == "breakerAxe":
+				part.call(_lathe([[0, 0.055, 0.48], [0.09, 0.045, 0.45, -0.025], [0.19, 0, 0.5, -0.1]], 4, true), steel, Vector3(0, 0.6, 0), Vector3(0, 0, PI * 0.5))
+				part.call(rod.call(0.049, 0.15), gold, Vector3(0, 0.6, 0))
 			if rank == 3:
 				part.call(_axe_head(), steel, Vector3(0, 0.6, 0), Vector3(0, PI, 0))
 		"halberd":
@@ -1593,12 +1636,17 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 			part.call(blade.call(0.16, 0.035), steel, Vector3(-0.02, 0.98, 0), Vector3(0, 0, PI * 0.5 + 0.25))
 			part.call(blade.call(0.3, 0.035), steel, Vector3(0, 1.12, 0), Vector3(0, PI * 0.25, 0))
 			part.call(rod.call(0.032, 0.14), gold, Vector3(0, 0.98, 0))
+			if shape == "sentinelPike":
+				part.call(blade.call(0.23, 0.038), gold, Vector3(-0.055, 1.00, 0), Vector3(0, 0, 0.38))
 		"lance", "spear":
 			var l2 := 1.75 if kind == "lance" else 1.5
 			part.call(rod.call(0.018, l2), wood, Vector3(0, l2 * 0.5 - 0.5, 0))
 			part.call(blade.call(0.22 + 0.05 * rank, 0.035 + 0.009 * rank), steel, Vector3(0, l2 - 0.5, 0), Vector3(0, PI * 0.25, 0))
 			if rank >= 2:
 				part.call(rod.call(0.04, 0.11), gold, Vector3(0, l2 - 0.53, 0))
+			if shape == "sentinelPike":
+				for side in [-1, 1]:
+					part.call(_lathe([[0, 0.028, 0.8], [0.08, 0.033, 0.47, side * 0.09], [0.24, 0, 0.4, side * 0.11]], 4, true), steel, Vector3(0, l2 - 0.55, 0))
 			if kind == "lance" and look.has("cape"):
 				var flag := _dye(look["cape"], "cloth")
 				flag.a = 1.0
@@ -1608,7 +1656,12 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 			var orb := SphereMesh.new()
 			orb.radius = 0.045 + 0.021 * rank
 			orb.height = orb.radius * 2.0
-			if rank == 2:
+			if shape == "moonStaff":
+				orb.radius = 0.052
+				orb.height = 0.12
+				for side in [-1, 1]:
+					part.call(_lathe([[0, 0.045, 0.8], [0.055, 0.043, 0.8, 0.09 * side], [0.14, 0.03, 0.85, 0.133 * side], [0.21, 0.02, 0.8, 0.115 * side], [0.27, 0, 0.8, 0.06 * side]], 6), gold, Vector3(0, 0.86, 0))
+			elif rank == 2:
 				orb.radial_segments = 5
 				orb.rings = 1
 				orb.height *= 1.6
@@ -1627,7 +1680,12 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 			ball.radial_segments = 8
 			ball.rings = 4
 			part.call(ball, steel, Vector3(0, 0.52, 0))
-			if rank > 1:
+			if shape == "sunMace":
+				part.call(box.call(Vector3(0.32, 0.095, 0.1)), steel, Vector3(0, 0.52, 0))
+				for side in [-1, 1]:
+					part.call(box.call(Vector3(0.065, 0.15, 0.14)), gold, Vector3(side * 0.15, 0.52, 0))
+				part.call(blade.call(0.165, 0.055), steel, Vector3(0, 0.52, 0))
+			elif rank > 1:
 				for i in 6:
 					var spin := TAU * i / 6.0
 					part.call(blade.call(0.13 if rank == 2 else 0.17, 0.04), steel, Vector3(0, 0.52, 0), Vector3(0, 0, spin))
@@ -1636,6 +1694,11 @@ static func weapon(kind: String, look: Dictionary = {}) -> Node3D:
 			if look.has("blade"):
 				bow.material_override = mat(look.blade, "wood")
 			n.add_child(bow)
+			if shape == "falconBow":
+				for side in [-1, 1]:
+					var base := Vector3(-0.04, side * 0.23, 0) if kind == "bow" else Vector3(0.18, side * 0.12, 0.03)
+					for wing in 2:
+						part.call(blade.call(0.2 - wing * 0.045, 0.029), gold, base, Vector3(0, 0, (PI if side < 0 else 0.0) - side * (0.25 + wing * 0.5)))
 			if kind == "bow":
 				part.call(rod.call(0.031, 0.18), gold, Vector3.ZERO)
 				return n

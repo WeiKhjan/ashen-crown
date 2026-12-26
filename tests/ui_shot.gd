@@ -35,6 +35,25 @@ func _ready() -> void:
 					Save.party["rayne"].merge({"weapon": "dawnBlade", "armor": "plateArmor", "helmet": "royalHelm", "boots": "steelBoots", "acc": "powerBand"}, true)
 				n = Camp.new()
 				add_child(n)
+			"knight", "mage", "ranger":
+				var hero: String = {"knight": "rayne", "mage": "elinor", "ranger": "sera"}[what]
+				var outfit: Array = {
+					"knight": ["windSabre", "obsidianPlate", "obsidianHelm", "steelBoots"],
+					"mage": ["moonStaff", "tideRobe", "starHat", "windBoots"],
+					"ranger": ["falconBow", "rangerMantle", "falconCap", "trailBoots"]
+				}[what]
+				for i in 4:
+					Save.party[hero][["weapon", "armor", "helmet", "boots"][i]] = outfit[i]
+				n = Camp.new()
+				add_child(n)
+				(n as Camp)._who = hero
+				(n as Camp)._refresh()
+			"preview":
+				Save.party["rayne"].merge({"weapon": "steelSword", "armor": "wolfCoat", "helmet": "windCirclet", "boots": "windBoots"}, true)
+				n = Camp.new()
+				add_child(n)
+				(n as Camp)._tab = "shop"
+				(n as Camp)._try_on("windSabre")
 			"shop":
 				n = Camp.new()
 				add_child(n)
