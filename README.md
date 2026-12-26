@@ -23,8 +23,8 @@ European medieval world, and every fight played out right on the map — no sepa
 ## Play
 
 Installers for **Windows** and **Android**, and an unsigned package for **iOS**, are on this repository's
-Releases page. To make a new release, raise `packaging/VERSION` (and the version numbers in
-`export_presets.cfg`; Android needs a higher `version/code`) and push to `main`.
+Releases page. To make a new release, raise `packaging/VERSION`
+and push to `main`; the workflow fills in the other version numbers.
 
 To work on the game, open the folder in **Godot 4.6** and press Play.
 

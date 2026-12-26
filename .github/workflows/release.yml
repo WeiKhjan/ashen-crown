@@ -51,6 +51,12 @@ jobs:
             "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.6.tres
       - name: Import
         run: timeout 900 godot --headless --path . --import
+      - name: Version numbers
+        run: |
+          V=$(cat packaging/VERSION)
+          sed -i -E "s/^(version\/name|application\/short_version|application\/version)=.*/\1=\"$V\"/; s/^(application\/(file|product)_version)=.*/\1=\"$V.0\"/; s/^version\/code=.*/version\/code=$((GITHUB_RUN_NUMBER + 10))/" export_presets.cfg
+          sed -i "s/^config\/version=.*/config\/version=\"$V\"/" project.godot
+          grep -E "version" export_presets.cfg
       - name: Export
         env:
           # The preview key is in the repository so that every build can update the last one.

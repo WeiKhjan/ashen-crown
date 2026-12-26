@@ -30,9 +30,9 @@ func _one(n: int) -> void:
 		var u := Rules.unit_from_hero(Save.party[id])
 		var rng := RandomNumberGenerator.new()
 		for k in int(args["lv"]):
-			var res := Rules.level_up(u, rng)
-			if res["choose"]:
-				Rules.choose_path(u, "a", res)
+			Rules.level_up(u, rng)
+		while Rules.pending(u):
+			Rules.choose_path(u, "a" if rng.randf() < 0.5 else "b", Rules.no_gains())
 		Save.party[id] = Rules.hero_record(u)
 	var b := Battle.new()
 	b.no_story = args["do"] != "dialog"
@@ -45,6 +45,8 @@ func _one(n: int) -> void:
 		b.queue_free()
 		return
 	while b.state != "idle":
+		if b.hud._modal:   # someone who joins here is choosing a promotion
+			b.hud._answer.emit(0)
 		await get_tree().process_frame
 	if float(args["zoom"]) > 0.0:
 		b.cam.look(b.cam.target, float(args["zoom"]))

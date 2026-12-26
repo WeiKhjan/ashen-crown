@@ -17,6 +17,19 @@ for cid, c in classes.items():
     for lst in lists:
         for lv, sk in lst:
             if sk not in skills: err(cid, f'unknown skill {sk}')
+# With the unluckiest level-ups, a hero can still pay for every skill the moment it is learned.
+for cid, tree in paths.items():
+    c = classes[cid]
+    if cid not in {h['cls'] for h in heroes.values()}: continue
+    for way in ['aa', 'ab', 'ba', 'bb']:
+        nodes = [tree[way[0]], tree[way]]
+        for lv, sk in c['skills'] + nodes[0]['skills'] + nodes[1]['skills']:
+            mp = c['base']['mp']
+            for l in range(2, lv + 1):
+                rank = sum(l > t['lv'] for t in c['tiers'][1:])   # growth of the rank held before this level
+                mp += int(([c] + nodes)[rank]['growth']['mp'])
+            mp += sum(n['promo'].get('mp', 0) for n, t in zip(nodes, c['tiers'][1:]) if lv >= t['lv'])
+            if sk in skills and skills[sk]['mp'] > mp: err(cid, f"{way}: {sk} costs {skills[sk]['mp']} MP at level {lv}, an unlucky hero has {mp}")
 for hid, h in heroes.items():
     if h['cls'] not in classes: err(hid, 'unknown class')
     if h['cls'] not in paths: err(hid, 'class has no promotion tree')
