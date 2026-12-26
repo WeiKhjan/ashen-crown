@@ -20,7 +20,7 @@ Everything the story and battles are made of lives here as JSON, separate from t
 {
   "id": "s01", "no": 1, "chapter": "第一章　…", "title": "…",
   "mood": "day | dusk | night | fog | snow | hall",
-  "music": "battle | boss | dark",
+  "music": "battle",
   "map": ["GGFF…", "…"],
   "deploy": [[x, y], …],
   "max": 6,
@@ -39,6 +39,7 @@ Everything the story and battles are made of lives here as JSON, separate from t
 ```
 
 - `map`: rows of terrain letters from `terrain.json`, all the same width. x counts from 0 at the left, y from 0 at the top row. 14–20 wide, 10–14 tall.
+- `music`: the chapter's theme, a file name in `assets/audio/music/` without `.ogg`. Each chapter has its own: `battle`, `forest`, `bridge`, `dark`, `night`, `snow`, `castle`, `boss`.
 - `deploy`: where the party starts, in party order (the lord first). At least `max` tiles, all walkable and empty.
 - `join`: heroes who join the party just before this battle (after the intro).
 - Enemy fields: `cls` (a class id), `lv`, `x`, `y`, `ai` (`charge` goes for the nearest foe; `hold` waits until a foe comes within reach; `guard` never moves), and optionally `boss`, `name`, `npc` (takes the name and look from `npcs.json`), `id` (for events), `weapon`, `drop` (an item id given when it falls), `look`.

@@ -40,7 +40,7 @@ def check_lines(where, lines):
     for ln in lines or []:
         if not (isinstance(ln, list) and len(ln) in (2, 3) and all(isinstance(s, str) for s in ln)): err(where, f'bad line {ln}')
         elif len(ln) == 3 and ln[2] not in heroes and ln[2] not in npcs: err(where, f'unknown portrait {ln[2]}')
-nos, joined = [], set()
+nos, joined, themes = [], set(), {}
 for path in sorted(glob.glob(os.path.join(root, 'stages', '*.json'))):
     name = os.path.basename(path)
     try: st = json.load(open(path, encoding='utf8'))
@@ -52,6 +52,11 @@ for path in sorted(glob.glob(os.path.join(root, 'stages', '*.json'))):
         for x, ch in enumerate(r):
             if ch not in terrain: err(name, f'unknown terrain {ch} at {x},{y}')
     if st.get('mood') not in ['day', 'dusk', 'night', 'fog', 'snow', 'hall']: err(name, 'bad mood')
+    theme = st.get('music')
+    if not theme: err(name, 'no music')
+    elif not os.path.exists(os.path.join(root, '..', 'assets', 'audio', 'music', theme + '.ogg')): err(name, f'no music file for {theme}')
+    elif theme in themes: err(name, f'shares the music {theme} with {themes[theme]}')
+    themes.setdefault(theme, name)
     used = set()
     def place(what, x, y, mv='foot'):
         if not (0 <= x < w and 0 <= y < h): err(name, f'{what} off the map at {x},{y}'); return

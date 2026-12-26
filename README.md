@@ -10,6 +10,7 @@ European medieval world, and every fight played out right on the map — no sepa
   classes per hero and 32 in all, each with its own skills, traits and outfit.
 - **Eight chapters** with dialogue, mid-battle events and reinforcements, four kinds of victory
   (rout, defeat the leader, reach a point, hold out), a camp with equipment and a merchant, and two endings.
+- **A theme for every chapter**: each battle has its own music, from the misty forest to the throne room.
 - **Characters built in code**: one rigged body dressed in layered cloth, mail, plate and fur
   per class, rank and side, so a promotion changes how a hero looks.
 
@@ -80,7 +81,7 @@ bash tools/shot.sh res://tests/ui_shot.tscn --rendering-method mobile -- --phone
 ## Making your own campaign
 
 Stages and story are plain data. Add `data/stages/09.json`, describe the map with terrain letters,
-place enemies, write the dialogue, and the engine builds the 3D field from it. `data/README.md`
+place enemies, choose its music, write the dialogue, and the engine builds the 3D field from it. `data/README.md`
 documents every field.
 
 ## Credits

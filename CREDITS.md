@@ -30,16 +30,22 @@ Cobblestone, stone wall, medieval blocks, roof tiles, plaster, planks and wood t
 ## Music — Kevin MacLeod (CC BY 4.0)
 
 From incompetech.com, licensed under Creative Commons: By Attribution 4.0
-(http://creativecommons.org/licenses/by/4.0/). Re-encoded to Ogg Vorbis.
+(http://creativecommons.org/licenses/by/4.0/). Re-encoded to Ogg Vorbis; the
+themes of chapters 2, 3, 5, 6 and 7 also had their volume evened out, and silence at the end cut.
 
 | Use | Track | File |
 |---|---|---|
 | Title | "Lord of the Land" | `assets/audio/music/title.ogg` |
 | Camp | "Folk Round" | `assets/audio/music/camp.ogg` |
 | Story | "Teller of the Tales" | `assets/audio/music/story.ogg` |
-| Battle | "Five Armies" | `assets/audio/music/battle.ogg` |
-| Leaders | "Crusade" | `assets/audio/music/boss.ogg` |
-| Night and the dead | "Rites" | `assets/audio/music/dark.ogg` |
+| Chapter 1, Hazelwood at dusk | "Five Armies" | `assets/audio/music/battle.ogg` |
+| Chapter 2, the misty forest | "Willow and the Light" | `assets/audio/music/forest.ogg` |
+| Chapter 3, the toll bridge | "Celtic Impulse" | `assets/audio/music/bridge.ogg` |
+| Chapter 4, the abbey and its graveyard | "Rites" | `assets/audio/music/dark.ogg` |
+| Chapter 5, the curfew | "River of Io" | `assets/audio/music/night.ogg` |
+| Chapter 6, the snow pass | "The Snow Queen" | `assets/audio/music/snow.ogg` |
+| Chapter 7, the outer castle | "Halls of the Undead" | `assets/audio/music/castle.ogg` |
+| Last chapter, the throne room | "Crusade" | `assets/audio/music/boss.ogg` |
 
 ## Sound effects (CC0 1.0)
 
