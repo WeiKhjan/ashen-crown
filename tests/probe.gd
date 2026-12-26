@@ -1,6 +1,7 @@
 extends Node
 ## Adds the game's parts one at a time and says how long each takes to show. For finding what
-## a device cannot draw, or draws slowly.
+## a device cannot draw, or draws slowly. It draws off screen and saves the pictures, so it
+## also works where showing them fails, as on an emulator without a GPU.
 ##   tools/shot.sh res://tests/probe.tscn -- --out=/dir
 
 var out := "user:/"
@@ -9,20 +10,25 @@ var _t0 := 0
 func say(what: String) -> void:
 	print("PROBE %6.1fs  %s" % [(Time.get_ticks_msec() - _t0) / 1000.0, what])
 
-## Wait for drawn frames, then keep the picture.
+func frame() -> void:
+	await get_tree().process_frame
+	RenderingServer.force_draw(false, 0.03)     # false: do not touch the screen
+
+## Draw a few frames, then keep the picture.
 func step(nm: String) -> void:
 	say(nm + " added")
-	await RenderingServer.frame_post_draw
+	await frame()
 	say(nm + " first frame")
 	var t := Time.get_ticks_msec()
 	for i in 3:
-		await RenderingServer.frame_post_draw
+		await frame()
 	say(nm + " %d ms a frame" % ((Time.get_ticks_msec() - t) / 3))
 	var im := get_viewport().get_texture().get_image()
 	im.save_png("%s/probe_%s.png" % [out, nm])
 	say(nm + " saved, %dx%d" % [im.get_width(), im.get_height()])
 
 func _ready() -> void:
+	RenderingServer.render_loop_enabled = false
 	_t0 = Time.get_ticks_msec()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -69,7 +75,19 @@ func _ready() -> void:
 	await step("5_board")
 	board.queue_free()
 	tc.queue_free()
-	add_child(Title.new())
+	var title := Title.new()
+	add_child(title)
 	await step("6_title")
+	title.queue_free()
+	layer.queue_free()
+	var b2 := Battle.new()
+	b2.no_story = true
+	add_child(b2)
+	b2.start(DB.stages[0])
+	while b2.state != "idle":
+		await get_tree().process_frame
+	b2._select(b2.f.team("player")[0])
+	await get_tree().create_timer(0.6).timeout
+	await step("7_battle")
 	say("DONE")
 	get_tree().quit()
